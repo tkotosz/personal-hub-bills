@@ -24,7 +24,7 @@ final readonly class HungarianBill
 {
     /** Labels of the numbers a bill prints, and what each is. A label is followed by a colon. */
     private const array NUMBER_LABELS = [
-        'Felhasználási hely azonosító(?:ja)?' => NumberKind::PlaceOfUse,
+        'Felhasználási hely[ -]azonosító(?:ja| száma)?' => NumberKind::PlaceOfUse,
         'Fogyasztási hely azonosító(?:ja)?' => NumberKind::PlaceOfUse,
         'POD(?: azonosító)?' => NumberKind::Meter,
         'Mérési pont azonosító(?:ja)?' => NumberKind::Meter,
@@ -34,7 +34,7 @@ final readonly class HungarianBill
         'Szerződés ?szám' => NumberKind::ContractAccount,
         'Ügyfél ?azonosító' => NumberKind::Customer,
         'Ügyfélszám' => NumberKind::Customer,
-        'Vevő(?: \(Fizető\))? azonosító' => NumberKind::Customer,
+        'Vevő(?: \([Ff]izető\))? azonosító(?: száma)?' => NumberKind::Customer,
         'Felhasználó azonosító(?:ja)?' => NumberKind::Customer,
         'Fizető azonosító' => NumberKind::Payer,
     ];
@@ -158,10 +158,39 @@ final readonly class HungarianBill
         return false;
     }
 
-    /** The place-of-use address (`Felhasználási hely címe`), up to the end of its column. */
+    /**
+     * The place-of-use address (`Felhasználási hely címe`), up to the end of its column. Some
+     * layouts print the postcode and city after the label and the street on the next line, in the
+     * label's column: that line is taken too, unless it starts with another label.
+     */
     public static function placeAddress(string $text): ?string
     {
-        return self::first('/(?:Felhasználási|Fogyasztási) hely(?:ének)? címe:?[ \t]*(\S.*?)(?:\s{2,}|$)/um', $text);
+        $lines = explode("\n", $text);
+        foreach ($lines as $i => $line) {
+            $label = '/^(.*?)(?:Felhasználási|Fogyasztási) hely(?:ének)? címe:?[ \t]*(.*)$/u';
+            if (preg_match($label, $line, $parts) !== 1 || !isset($parts[2])) {
+                continue;
+            }
+            $column = mb_strlen($parts[1]);
+            $value = self::column($parts[2]);
+            $next = $lines[$i + 1] ?? '';
+            $indent = mb_strlen($next) - mb_strlen(ltrim($next));
+            $more = self::column(ltrim($next));
+            // a line starting with a label (`Mérőóra:`) is the next field; `A:17` (a door) is not
+            if ($more !== '' && abs($indent - $column) <= 2 && preg_match('/^\p{L}[^:]{3,}:/u', $more) !== 1) {
+                $value = $value === '' ? $more : "$value, $more";
+            }
+
+            return $value === '' ? null : $value;
+        }
+
+        return null;
+    }
+
+    /** A text up to where its column ends (two or more spaces), trimmed. */
+    private static function column(string $text): string
+    {
+        return trim(preg_split('/\s{2,}/u', trim($text))[0] ?? '');
     }
 
     /**

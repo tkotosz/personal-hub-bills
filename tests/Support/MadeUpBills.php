@@ -13,7 +13,8 @@ use InvalidArgumentException;
  *
  * A bill is made from its kind (`electricity`, `gas`, `water`, `water (old layout)`, `heating`,
  * `unknown provider`) and the fields given, by the names the features use (`place of use id`,
- * `meter`, `customer`, `contract account`, `place of use address`, `billed to`, `number`,
+ * `meter`, `customer`, `contract account`, `place of use address` (and `place of use street`, for
+ * the layouts that print the street on the next line, in the label's column), `billed to`, `number`,
  * `issued`, `period`, `due`, `total`, `to pay`, `balance`, `kind`); a field left out has a default
  * or is not printed.
  */
@@ -30,7 +31,10 @@ final class MadeUpBills
             . self::dotted($f('due', '2026-11-30'));
         $lines[] = 'Számlázási cím: ' . $f('billed to', '9999 Elsewhere, Billing utca 1.');
         if ($f('place of use address') !== '') {
-            $lines[] = 'Felhasználási hely címe: ' . $f('place of use address') . '        Mérőóra: digitális';
+            $lines[] = '      Felhasználási hely címe: ' . $f('place of use address') . '        Mérőóra: digitális';
+        }
+        if ($f('place of use street') !== '') {
+            $lines[] = '      ' . $f('place of use street');
         }
         $lines[] = ($kind === 'water' || $kind === 'heating' ? 'Elszámolt időszak: ' : 'Elszámolási időszak: ')
             . self::dotted($period[0]) . ' - ' . self::dotted($period[1] ?? $period[0]);

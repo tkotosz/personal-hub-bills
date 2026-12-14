@@ -47,6 +47,16 @@ final class PropertyMatcherTest extends TestCase
         self::assertStringStartsWith('Its place-of-use address fits several properties', (string) $match->reason);
     }
 
+    public function testAnAddressWithoutFloorAndDoorMatchesOnlyTheOneFlatOfAHouse(): void
+    {
+        $matcher = new PropertyMatcher();
+        $printed = '6720 Sampletown, Example utca 12.';
+
+        self::assertSame('a', $matcher->match([], $printed, [self::property('a', '2/5')], [])->propertyId);
+        $house = [self::property('a', '2/5'), self::property('b', '3/1')];
+        self::assertNull($matcher->match([], $printed, $house, [])->propertyId);
+    }
+
     public function testAnAccountNumberKnownForOnePropertyIsNoMatch(): void
     {
         $match = new PropertyMatcher()->match(
