@@ -1,19 +1,207 @@
 # The service's tools for Claude (personal-hub contract/mcp-tools.md): one named operation per
 # tool; inputs come from the variables, descriptions from the directive and the schema.
 
-query BillsListNotes($first: Int = 20, $after: String)
-@mcpTool(name: "bills_list_notes", description: "Lists the example's notes, newest first. Page with `after` = the previous page's endCursor.") {
-  billsNotes(first: $first, after: $after) {
-    nodes { id text createdAt acknowledgedAt }
+query BillsProperties($archivedToo: Boolean = false)
+@mcpTool(name: "bills_properties", description: "The owner's properties (homes, flats): name, address, the place-of-use identifiers learned from their bills (an ambiguous one, known for two properties, is not used to match bills), and their recurring bills (rent, common cost, mortgage) with the amounts over time. Archived ones only with archivedToo.") {
+  properties(archivedToo: $archivedToo) {
+    id name archived
+    address { text postcode city street number floorDoor }
+    identifiers { value kind ambiguous }
+    recurringBills { id label type firstMonth lastMonth currency amounts { fromMonth amount } }
+  }
+}
+
+mutation BillsAddProperty($name: String!, $address: PropertyAddressInput!)
+@mcpTool(name: "bills_add_property", description: "Adds a property. `address` is where it is (postcode, city, street, number, and floorDoor for a flat, as \"2/5\"): bills are matched to a property by the place-of-use address they print, compared loosely, and by the place-of-use identifiers learned from its bills, never by the billing address or account numbers.") {
+  createProperty(input: { name: $name, address: $address }) {
+    property { id name address { text } }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsUpdateProperty($id: ID!, $name: String, $address: PropertyAddressInput)
+@mcpTool(name: "bills_update_property", description: "Renames a property or corrects its address (what is left out is kept). A rename moves no file: folders are named by the property's id.") {
+  updateProperty(id: $id, input: { name: $name, address: $address }) {
+    property { id name address { text } }
+    userErrors { path code message }
+  }
+}
+
+query BillsList($propertyId: ID, $state: BillState, $type: BillType, $provider: String, $periodFrom: String, $periodTo: String, $inStatement: Boolean, $first: Int = 50, $after: String)
+@mcpTool(name: "bills_list", description: "The owner's bills, the latest usage period first: by property, state (UNASSIGNED: no property found; UNREADABLE: fields not read; PARSED), type, provider, usage period overlapping periodFrom..periodTo (YYYY-MM-DD), and inStatement (true: in an active statement; false: in none). Amounts are whole forints. Before preparing a statement, check that nothing is UNASSIGNED or UNREADABLE. Page with `after` = the previous page's endCursor.") {
+  bills(filter: { propertyId: $propertyId, state: $state, type: $type, provider: $provider, periodFrom: $periodFrom, periodTo: $periodTo, inStatement: $inStatement }, first: $first, after: $after) {
+    nodes {
+      id state reason origin propertyId propertyName provider type label number kind
+      issuedOn periodFrom periodTo dueOn total amountToPay balance currency
+      document { fileId name }
+      statement { id month status }
+    }
     pageInfo { hasNextPage endCursor }
     totalCount
   }
 }
 
-mutation BillsCreateNote($text: String!)
-@mcpTool(name: "bills_create_note", description: "Writes a note (1 to 500 characters). userErrors explains a refused text.") {
-  createBillsNote(input: { text: $text }) {
-    note { id text createdAt }
+query BillsGet($id: ID!)
+@mcpTool(name: "bills_get", description: "One bill with everything read from it: the numbers found with their kinds, the place-of-use address, the parser, the fields corrected by hand, its document (opens in the admin app at {ADMIN_URL}/ids/<fileId>), and the statement it is in.") {
+  bill(id: $id) {
+    id state reason origin propertyId propertyName provider type label number kind
+    issuedOn periodFrom periodTo dueOn total amountToPay balance currency
+    numbers { kind value } placeAddress parser corrected recurringBillId recurringMonth
+    document { fileId path name mediaType }
+    statement { id month status }
+    createdAt updatedAt
+  }
+}
+
+mutation BillsImport
+@mcpTool(name: "bills_import", description: "Imports the files waiting in the drop folder now. To bring in bill PDFs (an email attachment): download each, files_upload_url, upload, then files_move it to bills/import/<name>.pdf; the service imports on its own when files announces it, this tool is for a retry. Every file becomes a bill: matched to its property and read (PARSED), or UNASSIGNED (bills_assign) or UNREADABLE (bills_correct). A file whose content is a bill already is removed as a duplicate.") {
+  importBills {
+    bills { id state reason propertyName provider type periodFrom periodTo total amountToPay document { name } }
+    duplicates
+    userErrors { code message }
+  }
+}
+
+mutation BillsAssign($billId: ID!, $propertyId: ID!)
+@mcpTool(name: "bills_assign", description: "Gives an UNASSIGNED bill its property (or moves a bill to another one): the property learns the bill's place-of-use identifiers, so later bills of that place follow by themselves; the document moves to the property's folder; the bill is read.") {
+  assignBill(input: { billId: $billId, propertyId: $propertyId }) {
+    bill { id state reason propertyName provider type periodFrom periodTo total amountToPay }
     userErrors { path code message }
+  }
+}
+
+mutation BillsCorrect($id: ID!, $fields: CorrectBillInput!)
+@mcpTool(name: "bills_correct", description: "Corrects a bill's fields by hand (provider, type, number, issuedOn, periodFrom, periodTo, dueOn as YYYY-MM-DD, kind, total, amountToPay, balance in whole forints, currency): each one given is marked corrected and kept when the bill is read again. An UNREADABLE bill becomes PARSED once it has a type, a usage period and an amount. A bill in a statement that was sent cannot change (void the statement first).") {
+  correctBill(id: $id, input: $fields) {
+    bill { id state reason provider type periodFrom periodTo total amountToPay corrected }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsReparse($id: ID)
+@mcpTool(name: "bills_reparse", description: "Reads one bill again with the current parsers, or (no id) every UNREADABLE and UNASSIGNED bill; fields corrected by hand are kept. Use it after a new parser was added.") {
+  reparseBills(id: $id) {
+    bills { id state reason propertyName provider type periodFrom periodTo total amountToPay }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsAddManual($propertyId: ID!, $type: BillType!, $periodFrom: String!, $periodTo: String!, $amount: Int!, $label: String, $documentFileId: String)
+@mcpTool(name: "bills_add_manual", description: "Adds a bill that has no PDF (a share of a shared cost written on a note): property, type, usage period (YYYY-MM-DD), amount in whole forints, an optional label (\"heating share, 1st floor\"). An optional photo as its document: upload it (files_upload_url), files_move it to bills/photos/<name>, and give its file id; never into bills/import/, where it would be imported as a bill.") {
+  addManualBill(input: { propertyId: $propertyId, type: $type, periodFrom: $periodFrom, periodTo: $periodTo, amount: $amount, label: $label, documentFileId: $documentFileId }) {
+    bill { id state propertyName type label periodFrom periodTo total amountToPay document { name } }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsDelete($id: ID!)
+@mcpTool(name: "bills_delete", description: "Deletes a bill and its document (restorable in files for 30 days). A bill in a statement cannot be deleted. A recurring bill's month is not made again. Ask the owner first.") {
+  deleteBill(id: $id) {
+    bill { id provider type label periodFrom periodTo }
+    userErrors { code message }
+  }
+}
+
+mutation BillsRecurringDefine($propertyId: ID!, $label: String!, $type: BillType!, $amount: Int!, $firstMonth: String!, $lastMonth: String)
+@mcpTool(name: "bills_recurring_define", description: "Defines a fixed monthly charge of a property (common cost COMMON_COST, rent RENT, mortgage installment MORTGAGE): from firstMonth (YYYY-MM) to lastMonth (or for good) it makes each month's bill on the 1st (usage period the calendar month). Months up to now are made at once.") {
+  defineRecurringBill(input: { propertyId: $propertyId, label: $label, type: $type, amount: $amount, firstMonth: $firstMonth, lastMonth: $lastMonth }) {
+    recurringBill { id label type firstMonth lastMonth amounts { fromMonth amount } }
+    bills { id periodFrom total }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsRecurringChange($recurringBillId: ID!, $fromMonth: String!, $amount: Int!)
+@mcpTool(name: "bills_recurring_change", description: "Sets a recurring bill's new amount from a month (YYYY-MM) on. Bills made already keep their amounts (correct one with bills_correct if it should change); the amounts over time are kept.") {
+  changeRecurringAmount(input: { recurringBillId: $recurringBillId, fromMonth: $fromMonth, amount: $amount }) {
+    recurringBill { id label amounts { fromMonth amount } }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsRecurringEnd($recurringBillId: ID!, $lastMonth: String!)
+@mcpTool(name: "bills_recurring_end", description: "Ends a recurring bill with a last month (YYYY-MM): no bill is made after it. Bills it made for later months already are removed, unless a statement holds one.") {
+  endRecurringBill(input: { recurringBillId: $recurringBillId, lastMonth: $lastMonth }) {
+    recurringBill { id label firstMonth lastMonth }
+    removedBillIds
+    userErrors { path code message }
+  }
+}
+
+query BillsStatements($propertyId: ID, $status: StatementStatus, $first: Int = 24, $after: String)
+@mcpTool(name: "bills_statements", description: "The monthly statements (what was charged on to a tenant), the latest month first: by property and status (DRAFT, SENT, PAID, VOID), with their totals as the service computed them.") {
+  statements(filter: { propertyId: $propertyId, status: $status }, first: $first, after: $after) {
+    nodes { id propertyId propertyName month status total currency sentAt paidAt share { url expiresAt } }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+
+query BillsStatementGet($id: ID!)
+@mcpTool(name: "bills_statement_get", description: "One statement: its bills with the amount charged of each, its one-off lines, the subtotals by type and the total (computed by the service: never add amounts up yourself, quote these), the message as it was sent, the dates, and the share link to its documents.") {
+  statement(id: $id) {
+    id propertyId propertyName month status message createdAt sentAt paidAt voidedAt
+    bills { charge amount bill { id provider type label periodFrom periodTo total amountToPay document { name } } }
+    lines { label amount }
+    subtotals { type amount }
+    total currency
+    share { url expiresAt }
+  }
+}
+
+mutation BillsStatementCreate($propertyId: ID!, $month: String!, $bills: [StatementBillInput!]!, $lines: [StatementLineInput!], $message: String)
+@mcpTool(name: "bills_statement_create", description: "Saves a draft statement of a property for a month (YYYY-MM): its bills (each with charge AMOUNT_TO_PAY, the default, or TOTAL for an account shared between properties), one-off lines (label, amount), and the message. A bill is in at most one statement, and a property has one statement a month: refused otherwise. The answer has the total the service computed: show it to the owner.") {
+  createStatement(input: { propertyId: $propertyId, month: $month, bills: $bills, lines: $lines, message: $message }) {
+    statement { id month status total currency subtotals { type amount } bills { charge amount bill { id provider type periodFrom periodTo } } lines { label amount } message }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsStatementUpdate($id: ID!, $bills: [StatementBillInput!], $lines: [StatementLineInput!], $message: String)
+@mcpTool(name: "bills_statement_update", description: "Changes a draft statement: its bills, lines or message (what is left out is kept; an empty message removes it). Only a draft changes.") {
+  updateStatement(id: $id, input: { bills: $bills, lines: $lines, message: $message }) {
+    statement { id month status total currency subtotals { type amount } bills { charge amount bill { id provider type periodFrom periodTo } } lines { label amount } message }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsStatementDelete($id: ID!)
+@mcpTool(name: "bills_statement_delete", description: "Deletes a draft statement; its bills are free again. A sent statement is voided instead (bills_statement_void).") {
+  deleteStatement(id: $id) {
+    statement { id month status }
+    userErrors { code message }
+  }
+}
+
+mutation BillsStatementSent($id: ID!, $approvedTotal: Int!, $message: String)
+@mcpTool(name: "bills_statement_sent", description: "Marks a draft statement sent, with the total the owner approved (refused when it is not the one the service computes: something changed, show it again) and the message as it was sent. That fixes its contents. A ZIP of its bills' documents and a share link to it (30 days) are made: give the owner the link. shareProblem says why the link could not be made (bills_statement_share tries again).", confirm: "always") {
+  markStatementSent(id: $id, input: { approvedTotal: $approvedTotal, message: $message }) {
+    statement { id month status total currency sentAt share { url expiresAt } }
+    shareProblem
+    userErrors { code message }
+  }
+}
+
+mutation BillsStatementPaid($id: ID!)
+@mcpTool(name: "bills_statement_paid", description: "Marks a sent statement paid.") {
+  markStatementPaid(id: $id) {
+    statement { id month status paidAt }
+    userErrors { code message }
+  }
+}
+
+mutation BillsStatementVoid($id: ID!)
+@mcpTool(name: "bills_statement_void", description: "Voids a sent (or paid) statement, for a mistake found later: it stays recorded, its bills are free again, and the month can have a new statement. Ask the owner first.", confirm: "always") {
+  voidStatement(id: $id) {
+    statement { id month status voidedAt }
+    userErrors { code message }
+  }
+}
+
+mutation BillsStatementShare($id: ID!)
+@mcpTool(name: "bills_statement_share", description: "Makes a new ZIP of a statement's bill documents in files (bills/statements/<property>/<month>.zip) and a share link to it for 30 days; the owner sends the link, or opens it and attaches the PDFs.") {
+  shareStatement(id: $id) {
+    statement { id month status share { url expiresAt } }
+    userErrors { code message }
   }
 }

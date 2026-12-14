@@ -9,9 +9,13 @@ x-logging: &logging
 x-environment: &environment
   APP_ENV: prod
   SERVICE_NAME: bills
+  # Months of recurring bills are the owner's local ones.
+  BILLS_TIME_ZONE: ${BILLS_TIME_ZONE:-Europe/Budapest}
   # From the platform's bin/add-service (written into .env.docker).
   DATABASE_URL: ${DATABASE_URL}
   MESSAGE_BROKER_URL: ${MESSAGE_BROKER_URL}
+  # The service's identity towards files and shares (its own folder, bills/; its own links).
+  SERVICE_TOKEN: ${SERVICE_TOKEN}
   OTEL_PHP_AUTOLOAD_ENABLED: "true"
   OTEL_SERVICE_NAME: bills
   OTEL_TRACES_EXPORTER: otlp
@@ -47,11 +51,13 @@ services:
       personal-hub.metrics: "8080"
       # The events it publishes and the patterns its queue is bound to (personal-hub
       # contract/labels.md; contract-verify compares the second with the broker's bindings,
-      # src/Presentation/Events/Subscriptions.php). An outside service it talks to directly would
-      # go in personal-hub.external (ids from contract/labels.md); the bills talks to none.
-      personal-hub.events.publishes: bills.note.created
-      personal-hub.events.consumes: bills.note.created
-      personal-hub.description: The template of personal-hub services built with Turnout
+      # src/Presentation/Events/Subscriptions.php): its bills' and statements' changes,
+      # notifications for the notifier, search documents for search; files' events (a file put
+      # into bills/import/ is imported) and search's reindex requests. It talks to no outside
+      # service (files and shares are the platform's).
+      personal-hub.events.publishes: bills.bill.*, bills.statement.*, bills.notification.requested, bills.searchDocument.*, bills.searchReindex.completed
+      personal-hub.events.consumes: files.file.created, files.file.moved, search.reindex.requested
+      personal-hub.description: "The owner's utility bills per property, read from their PDFs, and the monthly statements to tenants"
     depends_on:
       bills-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
