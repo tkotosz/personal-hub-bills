@@ -9,6 +9,8 @@ Feature: Importing bills from the drop folder
   - Never by the billing address, never by an account, customer or payer number.
   - A bill matched by its address teaches its property the bill's place-of-use identifiers.
   - An identifier known for two properties is ambiguous and no longer used.
+  - A place-of-use address printed without floor and door fits every flat of the house: it matches
+    only when one property is there.
   - No property: the bill is UNASSIGNED, its file goes to bills/unknown/, the owner is notified.
   - Its property known: the bill is PARSED, or UNREADABLE with the reason (the owner is notified).
   - A document whose content is a bill already is a duplicate: removed from the drop folder.
@@ -34,6 +36,17 @@ Feature: Importing bills from the drop folder
     And its document is in the folder of "Flat A"
     And "Flat A" knows the identifier "HU-E-1001"
     And "Flat A" does not know the identifier "C-77"
+
+  Scenario: A place-of-use address on two lines, the floor written with a leading zero
+    When the gas bill "gas.pdf" arrives with:
+      | place of use address | 6720 Sampletown            |
+      | place of use street  | Example utca 12. 03 em. 01 |
+    Then "gas.pdf" is a PARSED GAS bill of "Flat B"
+
+  Scenario: An address without floor and door fits both flats of the house
+    When the electricity bill "power.pdf" arrives with:
+      | place of use address | 6720 Sampletown, Example utca 12 |
+    Then "power.pdf" is UNASSIGNED
 
   Scenario: A later bill follows by its learned identifier, whatever address it is billed to
     Given the electricity bill "power-oct.pdf" arrived with:

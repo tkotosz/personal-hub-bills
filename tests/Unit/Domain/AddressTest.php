@@ -21,6 +21,11 @@ final class AddressTest extends TestCase
         yield 'a roman floor' => ['6720 SAMPLETOWN, EXAMPLE UTCA 12. II. emelet 5.'];
         yield 'the postcode last' => ['Example utca 12 2/5, Sampletown 6720'];
         yield 'commas and dots anywhere' => ['6720, Sampletown; Example-utca 12., 2./5.'];
+        yield 'leading zeros' => ['6720 Sampletown Example utca 12. 02 em. 05'];
+        yield 'floor and door left out' => ['6720 Sampletown, Example utca 12.'];
+        yield 'a door written A:5 and the lot number after it' => [
+            '6720 Sampletown, Example u., 12. 2.em A:5. Hrsz:1234/5/A/5',
+        ];
     }
 
     /** @return iterable<string, array{string}> */
@@ -28,7 +33,6 @@ final class AddressTest extends TestCase
     {
         yield 'another door' => ['6720 Sampletown, Example utca 12. 2/6'];
         yield 'another floor' => ['6720 Sampletown, Example utca 12. 3/5'];
-        yield 'no floor and door' => ['6720 Sampletown, Example utca 12.'];
         yield 'another house' => ['6720 Sampletown, Example utca 14. 2/5'];
         yield 'another street' => ['6720 Sampletown, Sample utca 12. 2/5'];
         yield 'another postcode' => ['6721 Sampletown, Example utca 12. 2/5'];

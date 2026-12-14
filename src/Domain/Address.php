@@ -78,8 +78,10 @@ final readonly class Address
     /**
      * Whether a place-of-use address printed on a bill is this one, compared loosely: the
      * postcode, the street's name (its kind left out), the house number right after it and, for a
-     * flat, the floor and door right after that. Case, accents, abbreviations and punctuation are
-     * ignored; the city is not compared (the postcode says it).
+     * flat, the floor and door right after that. A printed address that ends with the house number
+     * (some bills leave the floor and door out) fits every flat of the house: the matcher then
+     * takes it only when one property fits. Case, accents, abbreviations, punctuation and leading
+     * zeros are ignored; the city is not compared (the postcode says it).
      */
     public function matches(string $printed): bool
     {
@@ -102,7 +104,7 @@ final readonly class Address
                 continue;
             }
             $rest = self::unitWords(implode(' ', array_slice($after, count($number))));
-            if ($unit === [] || array_slice($rest, 0, count($unit)) === $unit) {
+            if ($unit === [] || $rest === [] || array_slice($rest, 0, count($unit)) === $unit) {
                 return true;
             }
         }

@@ -70,6 +70,39 @@ final class ParsersTest extends TestCase
         self::assertSame(BillKind::Regular, $fields->kind);
     }
 
+    public function testAStreetOnTheNextLineIsPartOfThePlaceOfUseAddress(): void
+    {
+        $text = self::text(MadeUpBills::make('gas', [
+            'place of use address' => '6720 Sampletown',
+            'place of use street' => 'Example utca 12. 2. em. 5.',
+        ]));
+
+        self::assertSame(
+            '6720 Sampletown, Example utca 12. 2. em. 5.',
+            new Parsers()->find($text)?->identify($text)->placeAddress,
+        );
+    }
+
+    public function testTheOlderWaterLayoutsLabels(): void
+    {
+        $text = self::text(implode("\n", [
+            'ALFÖLDVÍZ Regionális Víziközmű-szolgáltató Zrt.',
+            '      Felhasználási hely-azonosító száma: 900111222',
+            '      Felhasználási hely címe: 6720 Sampletown, Example u.',
+            '      12. 2.em A:5. Hrsz:1234/5/A/5',
+            '      Mérőóra: digitális',
+            '          Vevő (fizető) azonosító száma: 100000999',
+        ]));
+        $found = new Parsers()->find($text)?->identify($text);
+        self::assertNotNull($found);
+
+        self::assertSame('6720 Sampletown, Example u., 12. 2.em A:5. Hrsz:1234/5/A/5', $found->placeAddress);
+        self::assertSame(
+            ['PLACE_OF_USE 900111222', 'CUSTOMER 100000999'],
+            array_map(static fn (FoundNumber $n): string => "{$n->kind->value} $n->value", $found->numbers),
+        );
+    }
+
     public function testTheHeatingBillsAmountToPayIsInItsRawText(): void
     {
         $text = new BillText(MadeUpBills::make('heating', []), MadeUpBills::heatingRaw(-2500));
