@@ -19,6 +19,8 @@ Headless: used through Claude (`mcp-tools/admin.graphql`); screens come later in
   the last two. A document whose content is known already is a duplicate and is removed.
 - **Bills** can be assigned to a property (it learns their identifiers), corrected by hand (a
   later reading keeps the corrected fields), read again, entered by hand (no PDF), deleted.
+  An identifier learned by mistake (known for two properties, so no longer used) is forgotten on
+  the wrong property (`forgetIdentifier`).
 - **Recurring bills** make each month's bill from the first of the month; missed months are
   caught up, a month is made once, a new amount applies from a month on.
 - **Statements:** a bill is in at most one, a property has one a month (both enforced by the

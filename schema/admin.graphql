@@ -270,6 +270,12 @@ input UpdatePropertyInput {
   address: PropertyAddressInput
 }
 
+input ForgetIdentifierInput {
+  propertyId: ID!
+  "The identifier as the property knows it (spaces and case ignored)."
+  value: String!
+}
+
 input AssignBillInput {
   billId: ID!
   propertyId: ID!
@@ -407,6 +413,8 @@ type Mutation {
   createProperty(input: CreatePropertyInput!): PropertyPayload!
   updateProperty(id: ID!, input: UpdatePropertyInput!): PropertyPayload!
   archiveProperty(id: ID!): PropertyPayload!
+  "Makes a property forget a place-of-use identifier it learned by mistake (one that became ambiguous)."
+  forgetIdentifier(input: ForgetIdentifierInput!): PropertyPayload!
   "Imports the files waiting in the drop folder (bills/import/ in files) now."
   importBills: ImportBillsPayload!
   "Gives a bill its property: the property learns its place-of-use identifiers, the document moves, the bill is read."

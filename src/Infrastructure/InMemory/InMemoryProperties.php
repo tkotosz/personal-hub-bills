@@ -45,6 +45,18 @@ final readonly class InMemoryProperties implements Properties
         return $this->data->identifiers;
     }
 
+    public function forget(string $propertyId, string $value): bool
+    {
+        $kept = array_values(array_filter(
+            $this->data->identifiers,
+            static fn (KnownIdentifier $k): bool => $k->propertyId !== $propertyId || $k->value !== $value,
+        ));
+        $forgotten = count($kept) < count($this->data->identifiers);
+        $this->data->identifiers = $kept;
+
+        return $forgotten;
+    }
+
     public function learn(string $propertyId, array $numbers, DateTimeImmutable $at): void
     {
         foreach ($numbers as $number) {

@@ -164,6 +164,26 @@ final class StoresTest extends TestCase
 
     /** @param Closure(): Stores $adapter */
     #[DataProvider('adapters')]
+    public function testAnIdentifierIsForgottenForOnePropertyOnly(Closure $adapter): void
+    {
+        $stores = $adapter();
+        $stores->properties->save(self::property(self::A, 'Flat A', null));
+        $stores->properties->save(self::property(self::B, 'Flat B', null));
+        $at = new DateTimeImmutable('2026-12-14');
+        $stores->properties->learn(self::A, [self::number(NumberKind::PlaceOfUse, 'P-1')], $at);
+        $stores->properties->learn(self::B, [self::number(NumberKind::PlaceOfUse, 'P-1')], $at);
+
+        self::assertTrue($stores->properties->forget(self::A, 'P-1'));
+        self::assertFalse($stores->properties->forget(self::A, 'P-1'));
+        self::assertFalse($stores->properties->forget('no-uuid', 'P-1'));
+        self::assertEquals(
+            [new KnownIdentifier('P-1', NumberKind::PlaceOfUse, self::B)],
+            $stores->properties->identifiers(),
+        );
+    }
+
+    /** @param Closure(): Stores $adapter */
+    #[DataProvider('adapters')]
     public function testABillIsKeptAsItWas(Closure $adapter): void
     {
         $stores = self::withProperties($adapter());

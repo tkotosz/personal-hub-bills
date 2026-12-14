@@ -6,6 +6,8 @@ Feature: Assigning a bill to its property
     follow by themselves.
   - The document moves to the property's folder and the bill is read.
   - A bill in an active statement of another property cannot move.
+  - An identifier learned by mistake is known for both properties, so ambiguous and no longer used,
+    until the wrong property forgets it.
 
   Background:
     Given these properties:
@@ -32,3 +34,22 @@ Feature: Assigning a bill to its property
     And the owner drafted the statement of "Flat A" for 2026-11 with "water oct"
     When the owner assigns "water oct" to "Flat B"
     Then it is refused with BILL_IN_STATEMENT
+
+  Scenario: An identifier learned by mistake is forgotten, and the right property gets its bills
+    Given the water bill "water-a.pdf" arrived with:
+      | place of use address | 6720 Sampletown, Example utca 12. 2/5 |
+      | place of use id      | VIZ-9001                              |
+    And the water bill "water-b.pdf" arrived with:
+      | place of use id | VIZ-9001 |
+      | number          | MU-0002  |
+    And the owner assigned "water-b.pdf" to "Flat B"
+    When the owner makes "Flat A" forget the identifier "viz-9001"
+    Then "Flat A" does not know the identifier "VIZ-9001"
+    When the water bill "water-c.pdf" arrives with:
+      | place of use id | VIZ-9001 |
+      | number          | MU-0003  |
+    Then "water-c.pdf" is a PARSED WATER bill of "Flat B"
+
+  Scenario: An identifier a property does not know cannot be forgotten
+    When the owner makes "Flat A" forget the identifier "VIZ-0000"
+    Then it is refused with NOT_FOUND
