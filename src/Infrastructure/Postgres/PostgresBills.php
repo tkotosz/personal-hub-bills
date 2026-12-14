@@ -34,6 +34,15 @@ final readonly class PostgresBills implements Bills
         return $this->one('SELECT ' . BillRows::select() . ' FROM bills WHERE document_sha256 = ?', [$sha256]);
     }
 
+    public function withNumber(string $provider, string $number): ?Bill
+    {
+        return $this->one(
+            'SELECT ' . BillRows::select() . ' FROM bills WHERE number = ? AND lower(provider) = lower(?) '
+            . 'ORDER BY created_at, id LIMIT 1',
+            [$number, $provider],
+        );
+    }
+
     public function save(Bill $bill): void
     {
         $columns = explode(', ', BillRows::COLUMNS);

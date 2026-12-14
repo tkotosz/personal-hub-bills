@@ -19,6 +19,8 @@ use App\Domain\BillState;
 use App\Domain\Document;
 use App\Domain\Ids;
 use App\Domain\MatchedBy;
+use App\Domain\Parsing\BillText;
+use App\Domain\Parsing\Parsers;
 use App\Domain\Properties;
 use App\Domain\StoredFile;
 use App\Domain\Transaction;
@@ -29,7 +31,9 @@ use RuntimeException;
  * Each file waiting in the drop folder imported (bills-plan.md, section 4):
  *
  * 1. a document whose content is known already is a duplicate: removed from the folder (the
- *    same file found again, after a run stopped before moving it, is moved now);
+ *    same file found again, after a run stopped before moving it, is moved now); so is a bill
+ *    whose provider and number are known (the same bill as another file: from the provider's
+ *    email and from its website, the bytes differ);
  * 2. its text read, the parser that knows it found, its numbers and place-of-use address;
  * 3. its property matched by them (a match by address teaches the property its identifiers);
  * 4. no property: recorded `UNASSIGNED`, moved to `bills/unknown/`; a property: its fields read
@@ -51,6 +55,7 @@ final readonly class ImportWaiting
         private Announce $announce,
         private Transaction $transaction,
         private Ids $ids,
+        private Parsers $parsers,
         private ClockInterface $clock,
         private Views $views,
     ) {
@@ -90,19 +95,29 @@ final readonly class ImportWaiting
         if ($known !== null && $known->document?->fileId === $file->id) {
             return $this->file($known, $file);
         }
-        if ($known !== null) {
+        $text = $this->document->ofBytes($bytes);
+        if ($known !== null || $this->numbered($text) !== null) {
             $this->files->delete($file);
 
             return null;
         }
 
-        return $this->file($this->record($file, $sha256, $bytes), $file);
+        return $this->file($this->record($file, $sha256, $text), $file);
     }
 
-    private function record(StoredFile $file, string $sha256, string $bytes): Bill
+    /** The bill kept already under the provider and number this text reads as, if any. */
+    private function numbered(BillText $text): ?Bill
+    {
+        $fields = $this->parsers->find($text)?->read($text);
+
+        return $fields?->provider === null || $fields->number === null
+            ? null
+            : $this->bills->withNumber($fields->provider, $fields->number);
+    }
+
+    private function record(StoredFile $file, string $sha256, BillText $text): Bill
     {
         $now = $this->clock->now();
-        $text = $this->document->ofBytes($bytes);
         $new = new Bill(
             $this->ids->next(),
             BillOrigin::Imported,

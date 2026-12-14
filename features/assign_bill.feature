@@ -25,6 +25,7 @@ Feature: Assigning a bill to its property
     And "Flat B" knows the identifier "VIZ-0042"
     When the water bill "water-nov.pdf" arrives with:
       | place of use id | VIZ-0042 |
+      | number          | MU-0002  |
     Then "water-nov.pdf" is a PARSED WATER bill of "Flat B"
 
   Scenario: A bill in a statement stays with its property

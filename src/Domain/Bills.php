@@ -19,6 +19,13 @@ interface Bills
     public function withHash(string $sha256): ?Bill;
 
     /**
+     * The bill a provider numbered so (the provider's name case ignored), or null.
+     *
+     * @throws RuntimeException
+     */
+    public function withNumber(string $provider, string $number): ?Bill;
+
+    /**
      * Keeps a new bill or a changed one.
      *
      * @throws RuntimeException

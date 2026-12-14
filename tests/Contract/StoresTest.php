@@ -215,6 +215,9 @@ final class StoresTest extends TestCase
         self::assertEquals($unassigned, $stores->bills->get(self::BILL2));
         self::assertEquals($bill, $stores->bills->withHash('sha-1'));
         self::assertNull($stores->bills->withHash('sha-9'));
+        self::assertEquals($bill, $stores->bills->withNumber('alföldvíz', 'MU-1'));
+        self::assertNull($stores->bills->withNumber('MVM Next', 'MU-1'));
+        self::assertNull($stores->bills->withNumber('Alföldvíz', 'MU-2'));
         self::assertSame(
             [self::BILL2, self::BILL1],
             array_keys($stores->bills->some([self::BILL2, self::BILL1, 'nope'])),
