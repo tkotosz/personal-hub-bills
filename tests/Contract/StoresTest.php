@@ -114,7 +114,10 @@ final class StoresTest extends TestCase
             ['Flat A', 'Home'],
             array_map(static fn (Property $p): string => $p->name->asString(), $stores->properties->all()),
         );
-        self::assertEquals(new DateTimeImmutable('2026-12-14T10:00:00.123456Z'), $stores->properties->get(self::A)?->archivedAt);
+        self::assertEquals(
+            new DateTimeImmutable('2026-12-14T10:00:00.123456Z'),
+            $stores->properties->get(self::A)?->archivedAt,
+        );
         self::assertNull($stores->properties->get('no-uuid'));
     }
 
@@ -138,12 +141,20 @@ final class StoresTest extends TestCase
         $stores->properties->save(self::property(self::B, 'Flat B', null));
         $at = new DateTimeImmutable('2026-12-14');
 
-        $stores->properties->learn(self::A, [self::number(NumberKind::PlaceOfUse, 'P-1'), self::number(NumberKind::Meter, 'M-1')], $at);
+        $stores->properties->learn(
+            self::A,
+            [self::number(NumberKind::PlaceOfUse, 'P-1'), self::number(NumberKind::Meter, 'M-1')],
+            $at,
+        );
         $stores->properties->learn(self::A, [self::number(NumberKind::PlaceOfUse, 'P-1')], $at);
         $stores->properties->learn(self::B, [self::number(NumberKind::PlaceOfUse, 'P-1')], $at);
 
         $known = $stores->properties->identifiers();
-        usort($known, static fn (KnownIdentifier $x, KnownIdentifier $y): int => [$x->value, $x->propertyId] <=> [$y->value, $y->propertyId]);
+        usort(
+            $known,
+            static fn (KnownIdentifier $x, KnownIdentifier $y): int
+                => [$x->value, $x->propertyId] <=> [$y->value, $y->propertyId],
+        );
         self::assertEquals([
             new KnownIdentifier('M-1', NumberKind::Meter, self::A),
             new KnownIdentifier('P-1', NumberKind::PlaceOfUse, self::A),
@@ -183,7 +194,10 @@ final class StoresTest extends TestCase
         self::assertEquals($unassigned, $stores->bills->get(self::BILL2));
         self::assertEquals($bill, $stores->bills->withHash('sha-1'));
         self::assertNull($stores->bills->withHash('sha-9'));
-        self::assertSame([self::BILL2, self::BILL1], array_keys($stores->bills->some([self::BILL2, self::BILL1, 'nope'])));
+        self::assertSame(
+            [self::BILL2, self::BILL1],
+            array_keys($stores->bills->some([self::BILL2, self::BILL1, 'nope'])),
+        );
         self::assertNull($stores->bills->get('nope'));
         $stores->bills->delete(self::BILL2);
         self::assertNull($stores->bills->get(self::BILL2));
@@ -219,7 +233,10 @@ final class StoresTest extends TestCase
         self::assertSame([self::BILL2, self::BILL1], $ids(new BillQuery(propertyId: self::A)));
         self::assertSame([self::BILL3, self::BILL1], $ids(new BillQuery(type: BillType::Water)));
         self::assertSame([self::BILL3, self::BILL1], $ids(new BillQuery(provider: 'alföldvíz')));
-        self::assertSame([self::BILL2], $ids(new BillQuery(periodFrom: self::day('2026-11-15'), periodTo: self::day('2026-11-20'))));
+        self::assertSame(
+            [self::BILL2],
+            $ids(new BillQuery(periodFrom: self::day('2026-11-15'), periodTo: self::day('2026-11-20'))),
+        );
         self::assertSame([self::BILL3, self::BILL2], $ids(new BillQuery(inStatement: false)));
         self::assertSame([self::BILL1], $ids(new BillQuery(inStatement: true)));
         self::assertSame([], $ids(new BillQuery(state: BillState::Unreadable)));
@@ -280,7 +297,12 @@ final class StoresTest extends TestCase
             new DateTimeImmutable('2026-12-02T10:00:00Z'),
             null,
             null,
-            new ShareLink('https://share.example/t', 'z1', 'bills/statements/a/2026-11.zip', new DateTimeImmutable('2027-01-01T10:00:00Z')),
+            new ShareLink(
+                'https://share.example/t',
+                'z1',
+                'bills/statements/a/2026-11.zip',
+                new DateTimeImmutable('2027-01-01T10:00:00Z'),
+            ),
         );
 
         $stores->statements->save($statement);
@@ -288,8 +310,14 @@ final class StoresTest extends TestCase
         self::assertEquals($statement, $stores->statements->get(self::S1));
         self::assertEquals($statement, $stores->statements->activeFor(self::A, self::month('2026-11')));
         self::assertNull($stores->statements->activeFor(self::A, self::month('2026-12')));
-        self::assertEquals([self::BILL2 => $statement, self::BILL1 => $statement], self::sorted($stores->statements->holding([self::BILL1, self::BILL2, self::BILL3])));
-        self::assertEquals([$statement], $stores->statements->find(new StatementQuery(self::A, StatementStatus::Sent), 10, 0)->statements);
+        self::assertEquals(
+            [self::BILL2 => $statement, self::BILL1 => $statement],
+            self::sorted($stores->statements->holding([self::BILL1, self::BILL2, self::BILL3])),
+        );
+        self::assertEquals(
+            [$statement],
+            $stores->statements->find(new StatementQuery(self::A, StatementStatus::Sent), 10, 0)->statements,
+        );
         self::assertSame([], $stores->statements->find(new StatementQuery(self::B), 10, 0)->statements);
         self::assertSame(1, $stores->statements->find(new StatementQuery(), 10, 0)->totalCount);
         $stores->statements->delete(self::S1);
@@ -304,7 +332,9 @@ final class StoresTest extends TestCase
         $stores->statements->save(self::statement(self::S1, self::A, '2026-11', StatementStatus::Sent, [self::BILL1]));
 
         try {
-            $stores->statements->save(self::statement(self::S2, self::A, '2026-12', StatementStatus::Draft, [self::BILL1]));
+            $stores->statements->save(
+                self::statement(self::S2, self::A, '2026-12', StatementStatus::Draft, [self::BILL1]),
+            );
             self::fail('A bill went into two statements');
         } catch (RuntimeException) {
         }
@@ -379,8 +409,13 @@ final class StoresTest extends TestCase
      * @param non-empty-string $id
      * @param list<non-empty-string> $bills
      */
-    private static function statement(string $id, string $property, string $month, StatementStatus $status, array $bills): Statement
-    {
+    private static function statement(
+        string $id,
+        string $property,
+        string $month,
+        StatementStatus $status,
+        array $bills,
+    ): Statement {
         return new Statement(
             $id,
             $property,

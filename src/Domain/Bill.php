@@ -48,7 +48,9 @@ final readonly class Bill
     /** @return list<FoundNumber> the numbers that identify the place of use */
     public function placeNumbers(): array
     {
-        return array_values(array_filter($this->numbers, static fn (FoundNumber $n): bool => $n->kind->identifiesPlace()));
+        return array_values(
+            array_filter($this->numbers, static fn (FoundNumber $n): bool => $n->kind->identifiesPlace()),
+        );
     }
 
     /**

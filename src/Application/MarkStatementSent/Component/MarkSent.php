@@ -54,7 +54,8 @@ final readonly class MarkSent
         if ($totals->total !== $sending->approvedTotal) {
             return new NotAllowed(
                 'TOTAL_CHANGED',
-                "The total is $totals->total $totals->currency, not the $sending->approvedTotal approved: check it again",
+                "The total is $totals->total $totals->currency, not the $sending->approvedTotal approved: "
+                . 'check it again',
             );
         }
         $message = $sending->message === null || trim($sending->message) === '' ? null : $sending->message;

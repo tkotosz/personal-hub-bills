@@ -72,8 +72,15 @@ final class AdminGraphQLEndpointTest extends TestCase
 
         $answer = self::send(self::query(
             'mutation($a: PropertyAddressInput!) { createProperty(input: {name: "Flat A", address: $a}) '
-            . '{ property { id name archived address { text floorDoor } identifiers { value } } userErrors { code } } }',
-            ['a' => ['postcode' => '6720', 'city' => 'Sampletown', 'street' => 'Example utca', 'number' => '12', 'floorDoor' => '2/5']],
+            . '{ property { id name archived address { text floorDoor } identifiers { value } } '
+            . 'userErrors { code } } }',
+            ['a' => [
+                'postcode' => '6720',
+                'city' => 'Sampletown',
+                'street' => 'Example utca',
+                'number' => '12',
+                'floorDoor' => '2/5',
+            ]],
         ), [CreateProperty::class => $create]);
 
         self::assertEquals(
@@ -99,12 +106,16 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'mutation { createProperty(input: {name: "", address: {postcode: "1", city: "c", street: "s", '
                 . 'number: "1"}}) { property { id } userErrors { path code message } } }',
             ),
-            [CreateProperty::class => StandIn::giving(new InvalidInput('INVALID_NAME', ['name'], 'A property name is 1 to 100 characters.'))],
+            [CreateProperty::class => StandIn::giving(
+                new InvalidInput('INVALID_NAME', ['name'], 'A property name is 1 to 100 characters.'),
+            )],
         );
 
         self::assertSame(['data' => ['createProperty' => [
             'property' => null,
-            'userErrors' => [['path' => ['name'], 'code' => 'INVALID_NAME', 'message' => 'A property name is 1 to 100 characters.']],
+            'userErrors' => [
+                ['path' => ['name'], 'code' => 'INVALID_NAME', 'message' => 'A property name is 1 to 100 characters.'],
+            ],
         ]]], Responses::json($answer));
     }
 
@@ -113,8 +124,9 @@ final class AdminGraphQLEndpointTest extends TestCase
         $list = StandIn::giving(new BillList([new BillView(self::bill(), 'Flat A', null)], true, 7));
 
         $answer = self::send(self::query(
-            '{ bills(filter: {propertyId: "p1", state: PARSED, type: WATER, provider: "Alföldvíz", periodFrom: "2026-10-01", '
-            . 'periodTo: "2026-10-31", inStatement: false}, first: 1, after: "Mg==") { nodes { id state type propertyName '
+            '{ bills(filter: {propertyId: "p1", state: PARSED, type: WATER, provider: "Alföldvíz", '
+            . 'periodFrom: "2026-10-01", periodTo: "2026-10-31", inStatement: false}, first: 1, after: "Mg==") '
+            . '{ nodes { id state type propertyName '
             . 'periodFrom periodTo total amountToPay currency numbers { kind } statement { id } } '
             . 'pageInfo { hasNextPage endCursor } totalCount } }',
         ), [ListBills::class => $list]);
@@ -188,7 +200,8 @@ final class AdminGraphQLEndpointTest extends TestCase
 
         $answer = self::send(self::query(
             'mutation { markStatementSent(id: "s1", input: {approvedTotal: 3000, message: "November"}) '
-            . '{ statement { status total subtotals { type amount } bills { amount charge bill { id } } sentAt share { url } } '
+            . '{ statement { status total subtotals { type amount } bills { amount charge bill { id } } sentAt '
+            . 'share { url } } '
             . 'shareProblem userErrors { code } } }',
         ), [MarkStatementSent::class => $send]);
 
@@ -209,7 +222,9 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testImportingIsTheRunAndItsBillsAndDuplicates(): void
     {
-        $import = StandIn::giving(new Imported([new BillView(self::bill(), 'Flat A', null)], ['bills/import/again.pdf']));
+        $import = StandIn::giving(
+            new Imported([new BillView(self::bill(), 'Flat A', null)], ['bills/import/again.pdf']),
+        );
 
         $answer = self::send(
             self::query('mutation { importBills { bills { id } duplicates userErrors { code } } }'),

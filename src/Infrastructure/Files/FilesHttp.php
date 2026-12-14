@@ -98,13 +98,20 @@ final readonly class FilesHttp implements BillFiles
     {
         $name = $file->name();
         $dot = strrpos($name, '.');
-        [$stem, $extension] = $dot === false || $dot === 0 ? [$name, ''] : [substr($name, 0, $dot), substr($name, $dot)];
+        [$stem, $extension] = $dot === false || $dot === 0 ? [$name, ''] : [
+            substr($name, 0, $dot),
+            substr($name, $dot),
+        ];
         for ($n = 1; $n <= self::CLASHES; ++$n) {
             $to = $n === 1 ? "$folder/$name" : "$folder/$stem ($n)$extension";
             if ($to === $file->path) {
                 return $file;
             }
-            $response = $this->request('POST', '/move', ['json' => ['from' => $file->path, 'to' => $to, 'overwrite' => false]]);
+            $response = $this->request(
+                'POST',
+                '/move',
+                ['json' => ['from' => $file->path, 'to' => $to, 'overwrite' => false]],
+            );
             $status = $this->status($response);
             if ($status === 409) {
                 continue;

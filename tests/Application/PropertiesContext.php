@@ -45,8 +45,14 @@ final readonly class PropertiesContext implements Context
     }
 
     #[When('/^the owner adds the property "([^"]*)" at "([^"]*)" (\S+), "([^"]*)" in (\S+) (\S+)$/')]
-    public function addsTheProperty(string $name, string $street, string $number, string $floorDoor, string $postcode, string $city): void
-    {
+    public function addsTheProperty(
+        string $name,
+        string $street,
+        string $number,
+        string $floorDoor,
+        string $postcode,
+        string $city,
+    ): void {
         $this->add($name, new AddressInput($postcode, $city, $street, $number, $floorDoor === '' ? null : $floorDoor));
     }
 

@@ -74,7 +74,20 @@ final class StatementTotalsTest extends TestCase
         $month = Month::from('2026-11');
         self::assertNotNull($month);
 
-        return new Statement('s1', 'p1', $month, StatementStatus::Draft, $bills, $lines, null, new DateTimeImmutable(), null, null, null, null);
+        return new Statement(
+            's1',
+            'p1',
+            $month,
+            StatementStatus::Draft,
+            $bills,
+            $lines,
+            null,
+            new DateTimeImmutable(),
+            null,
+            null,
+            null,
+            null,
+        );
     }
 
     /** @param non-empty-string $id */

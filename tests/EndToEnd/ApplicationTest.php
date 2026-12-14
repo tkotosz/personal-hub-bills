@@ -76,7 +76,9 @@ final class ApplicationTest extends TestCase
      */
     private static function data(Kernel $kernel, string $query, array $variables = []): array
     {
-        $json = Responses::json($kernel->handle(Requests::json('/graphql/admin', ['query' => $query, 'variables' => $variables])));
+        $json = Responses::json(
+            $kernel->handle(Requests::json('/graphql/admin', ['query' => $query, 'variables' => $variables])),
+        );
         self::assertIsArray($json);
         self::assertArrayNotHasKey('errors', $json, json_encode($json));
         $data = $json['data'] ?? null;

@@ -198,8 +198,17 @@ final class AdminSubgraph
 
         return match (true) {
             $page instanceof InvalidInput => throw new UserError($page->message),
-            $page instanceof BrokenPipe => throw new RuntimeException('The bills could not be read', 0, $page->exception),
-            default => Shapes::page(array_map(Shapes::bill(...), $page->bills), $page->hasNextPage, $page->totalCount, $offset),
+            $page instanceof BrokenPipe => throw new RuntimeException(
+                'The bills could not be read',
+                0,
+                $page->exception,
+            ),
+            default => Shapes::page(
+                array_map(Shapes::bill(...), $page->bills),
+                $page->hasNextPage,
+                $page->totalCount,
+                $offset,
+            ),
         };
     }
 
@@ -323,8 +332,15 @@ final class AdminSubgraph
         $result = $this->pipelines->run(ReparseBills::class, new Reparse(Arguments::string($args, 'id')));
 
         return match (true) {
-            $result instanceof BrokenPipe => throw new RuntimeException('The bills could not be read', 0, $result->exception),
-            $result instanceof Reparsed => ['bills' => array_map(Shapes::bill(...), $result->bills), 'userErrors' => []],
+            $result instanceof BrokenPipe => throw new RuntimeException(
+                'The bills could not be read',
+                0,
+                $result->exception,
+            ),
+            $result instanceof Reparsed => [
+                'bills' => array_map(Shapes::bill(...), $result->bills),
+                'userErrors' => [],
+            ],
             default => ['bills' => [], 'userErrors' => Shapes::userErrors($result)],
         };
     }

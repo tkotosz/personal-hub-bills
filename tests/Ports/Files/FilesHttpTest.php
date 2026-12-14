@@ -27,10 +27,18 @@ final class FilesHttpTest extends TestCase
     {
         $files = $this->files([
             new JsonMockResponse(['items' => [
-                ['type' => 'file', 'id' => 'f2', 'path' => 'bills/import/b.pdf', 'mediaType' => 'application/pdf', 'sha256' => 'bb'],
+                [
+                    'type' => 'file',
+                    'id' => 'f2',
+                    'path' => 'bills/import/b.pdf',
+                    'mediaType' => 'application/pdf',
+                    'sha256' => 'bb',
+                ],
                 ['type' => 'directory', 'path' => 'bills/import/old'],
             ], 'next' => 'c1']),
-            new JsonMockResponse(['items' => [['type' => 'file', 'id' => 'f1', 'path' => 'bills/import/old/a.pdf']], 'next' => null]),
+            new JsonMockResponse(
+                ['items' => [['type' => 'file', 'id' => 'f1', 'path' => 'bills/import/old/a.pdf']], 'next' => null],
+            ),
         ]);
 
         self::assertEquals(

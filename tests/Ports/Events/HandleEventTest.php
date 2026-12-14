@@ -44,8 +44,16 @@ final class HandleEventTest extends TestCase
 
         $handle(new CloudEvent('e1', 'files', 'files.file.created', ['id' => 'f1', 'path' => 'bills/import/a.pdf']));
         $handle(new CloudEvent('e1', 'files', 'files.file.created', ['id' => 'f1', 'path' => 'bills/import/a.pdf']));
-        $handle(new CloudEvent('e2', 'files', 'files.file.moved', ['id' => 'f2', 'path' => 'bills/import/b.pdf', 'from' => 'inbox/b.pdf']));
-        $handle(new CloudEvent('e3', 'files', 'files.file.moved', ['id' => 'f2', 'path' => 'bills/p1/b.pdf', 'from' => 'bills/import/b.pdf']));
+        $handle(new CloudEvent('e2', 'files', 'files.file.moved', [
+            'id' => 'f2',
+            'path' => 'bills/import/b.pdf',
+            'from' => 'inbox/b.pdf',
+        ]));
+        $handle(new CloudEvent('e3', 'files', 'files.file.moved', [
+            'id' => 'f2',
+            'path' => 'bills/p1/b.pdf',
+            'from' => 'bills/import/b.pdf',
+        ]));
         $handle(new CloudEvent('e4', 'files', 'files.file.created', ['id' => 'f3', 'path' => 'inbox/c.pdf']));
 
         self::assertSame(3, $runs);
@@ -62,7 +70,12 @@ final class HandleEventTest extends TestCase
             },
         );
         $handle = self::handler([AnswerReindex::class => $answer]);
-        $event = new CloudEvent('e1', 'search', 'search.reindex.requested', ['reindexId' => 'r1', 'services' => ['bills']]);
+        $event = new CloudEvent(
+            'e1',
+            'search',
+            'search.reindex.requested',
+            ['reindexId' => 'r1', 'services' => ['bills']],
+        );
 
         $handle($event);
         $handle($event);

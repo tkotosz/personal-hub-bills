@@ -213,7 +213,10 @@ final readonly class BillsContext implements Context
         $this->last->files[$name] = $this->files->drop("$folder/$name", "a photo of $name", 'image/jpeg')->id;
     }
 
-    #[When('/^the owner adds a (\w+) bill of "([^"]+)" for (\S+) - (\S+) of (\d+) labelled "([^"]+)" with(?: the photo "([^"]+)"|out a photo)$/')]
+    #[When(
+        '/^the owner adds a (\w+) bill of "([^"]+)" for (\S+) - (\S+) of (\d+) labelled "([^"]+)" '
+        . 'with(?: the photo "([^"]+)"|out a photo)$/',
+    )]
     public function addsAManualBill(
         string $type,
         string $property,

@@ -23,6 +23,9 @@ final class InMemoryShares implements Shares
         }
         $this->shared[$fileId] = $days;
 
-        return ['url' => "https://share.example/$fileId", 'expiresAt' => new DateTimeImmutable("2027-01-01 +$days days")];
+        return [
+            'url' => "https://share.example/$fileId",
+            'expiresAt' => new DateTimeImmutable("2027-01-01 +$days days"),
+        ];
     }
 }

@@ -64,7 +64,10 @@ final readonly class RecurringBillsContext implements Context
     #[When('/^the owner ends "([^"]+)" with (\S+)$/')]
     public function ends(string $label, string $last): void
     {
-        $this->last->value = $this->pipelines->run(EndRecurringBill::class, new RecurringEnd($this->recurring($label), $last));
+        $this->last->value = $this->pipelines->run(
+            EndRecurringBill::class,
+            new RecurringEnd($this->recurring($label), $last),
+        );
         Assert::isInstanceOf($this->last->value, RecurringView::class);
     }
 

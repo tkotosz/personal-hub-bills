@@ -57,8 +57,14 @@ final readonly class Jobs
             ]),
             $result instanceof Imported => $result->bills === [] && $result->duplicates === []
                 ? null
-                : $this->logger->info($what, ['bills' => count($result->bills), 'duplicates' => count($result->duplicates)]),
-            $result instanceof Made => $result->count === 0 ? null : $this->logger->info($what, ['bills' => $result->count]),
+                : $this->logger->info(
+                    $what,
+                    ['bills' => count($result->bills), 'duplicates' => count($result->duplicates)],
+                ),
+            $result instanceof Made => $result->count === 0 ? null : $this->logger->info(
+                $what,
+                ['bills' => $result->count],
+            ),
         };
     }
 }

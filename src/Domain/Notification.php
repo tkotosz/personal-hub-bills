@@ -10,8 +10,12 @@ namespace App\Domain;
  */
 final readonly class Notification
 {
-    public function __construct(public string $dedupeKey, public string $title, public ?string $text, public string $link)
-    {
+    public function __construct(
+        public string $dedupeKey,
+        public string $title,
+        public ?string $text,
+        public string $link,
+    ) {
     }
 
     /** A bill that needs the owner: no property found for it, or its fields not read. */

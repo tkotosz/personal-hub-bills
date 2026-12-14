@@ -216,7 +216,12 @@ final readonly class StatementsContext implements Context
     private function bills(string $content): array
     {
         $content = preg_replace('/ and the line "[^"]+" of \d+/', '', $content);
-        preg_match_all('/"([^"]+)"( charging its total)?|(the recurring bill of \S+)/', $content, $found, PREG_SET_ORDER);
+        preg_match_all(
+            '/"([^"]+)"( charging its total)?|(the recurring bill of \S+)/',
+            $content,
+            $found,
+            PREG_SET_ORDER,
+        );
         $bills = [];
         foreach ($found as $match) {
             $name = ($match[3] ?? '') !== '' ? $match[3] : ($match[1] ?? '');

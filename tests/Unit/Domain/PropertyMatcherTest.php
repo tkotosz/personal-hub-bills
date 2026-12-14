@@ -24,7 +24,10 @@ final class PropertyMatcherTest extends TestCase
             [self::number(NumberKind::PlaceOfUse, 'P-1'), self::number(NumberKind::Meter, 'M-2')],
             '6720 Sampletown, Example utca 12. 2/5',
             [self::property('a', '2/5'), self::property('b', '3/1')],
-            [new KnownIdentifier('P-1', NumberKind::PlaceOfUse, 'a'), new KnownIdentifier('M-2', NumberKind::Meter, 'b')],
+            [
+                new KnownIdentifier('P-1', NumberKind::PlaceOfUse, 'a'),
+                new KnownIdentifier('M-2', NumberKind::Meter, 'b'),
+            ],
         );
 
         self::assertNull($match->propertyId);
@@ -62,7 +65,10 @@ final class PropertyMatcherTest extends TestCase
             [self::number(NumberKind::PlaceOfUse, 'P-1'), self::number(NumberKind::Meter, 'M-2')],
             null,
             [self::property('a', '2/5')],
-            [new KnownIdentifier('P-1', NumberKind::PlaceOfUse, 'a'), new KnownIdentifier('M-2', NumberKind::Meter, 'a')],
+            [
+                new KnownIdentifier('P-1', NumberKind::PlaceOfUse, 'a'),
+                new KnownIdentifier('M-2', NumberKind::Meter, 'a'),
+            ],
         );
 
         self::assertSame('a', $match->propertyId);

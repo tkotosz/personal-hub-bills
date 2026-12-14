@@ -74,8 +74,15 @@ final readonly class PostgresStatements implements Statements
             $this->database->execute('DELETE FROM statement_bills WHERE statement_id = ?', [$statement->id]);
             foreach ($statement->bills as $position => $bill) {
                 $this->database->execute(
-                    'INSERT INTO statement_bills (statement_id, bill_id, charge, position, active) VALUES (?, ?, ?, ?, ?)',
-                    [$statement->id, $bill->billId, $bill->charge->value, $position, $statement->isActive() ? 'true' : 'false'],
+                    'INSERT INTO statement_bills (statement_id, bill_id, charge, position, active) '
+                    . 'VALUES (?, ?, ?, ?, ?)',
+                    [
+                        $statement->id,
+                        $bill->billId,
+                        $bill->charge->value,
+                        $position,
+                        $statement->isActive() ? 'true' : 'false',
+                    ],
                 );
             }
         });
@@ -94,7 +101,10 @@ final readonly class PostgresStatements implements Statements
             return null;
         }
 
-        return $this->load("WHERE property_id = ? AND month = ? AND status <> 'VOID'", [$propertyId, $month->asString()])[0]
+        return $this->load(
+            "WHERE property_id = ? AND month = ? AND status <> 'VOID'",
+            [$propertyId, $month->asString()],
+        )[0]
             ?? null;
     }
 
@@ -193,7 +203,10 @@ final readonly class PostgresStatements implements Statements
             $bills[Database::id($row, 'statement_id')][] = new StatementBill(Database::id($row, 'bill_id'), $charge);
         }
 
-        return array_map(static fn (array $row): Statement => self::statement($row, $bills[Database::id($row)] ?? []), $rows);
+        return array_map(
+            static fn (array $row): Statement => self::statement($row, $bills[Database::id($row)] ?? []),
+            $rows,
+        );
     }
 
     /**
@@ -208,7 +221,9 @@ final readonly class PostgresStatements implements Statements
         return new Statement(
             Database::id($row),
             Database::id($row, 'property_id'),
-            Month::from(Database::string($row, 'month') ?? '') ?? throw new RuntimeException('A stored statement has no month'),
+            Month::from(
+                Database::string($row, 'month') ?? '',
+            ) ?? throw new RuntimeException('A stored statement has no month'),
             StatementStatus::tryFrom(Database::string($row, 'status') ?? '')
                 ?? throw new RuntimeException('A stored statement has no status'),
             $bills,
@@ -220,7 +235,12 @@ final readonly class PostgresStatements implements Statements
             Database::time($row['voided_at'] ?? null),
             $url === null || $url === '' || $fileId === null || $fileId === ''
                 ? null
-                : new ShareLink($url, $fileId, Database::string($row, 'share_path') ?? '', Database::time($row['share_expires_at'] ?? null)),
+                : new ShareLink(
+                    $url,
+                    $fileId,
+                    Database::string($row, 'share_path') ?? '',
+                    Database::time($row['share_expires_at'] ?? null),
+                ),
         );
     }
 

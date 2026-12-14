@@ -37,7 +37,11 @@ final readonly class ChangeAmount
             return $amount;
         }
         if ($from->isBefore($recurring->firstMonth)) {
-            return new InvalidInput('INVALID_MONTH', ['fromMonth'], 'The month is before the recurring bill\'s first one.');
+            return new InvalidInput(
+                'INVALID_MONTH',
+                ['fromMonth'],
+                'The month is before the recurring bill\'s first one.',
+            );
         }
         $changed = $recurring->withAmount($from, $amount);
         $this->recurring->save($changed);

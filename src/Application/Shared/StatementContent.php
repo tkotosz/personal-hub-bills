@@ -32,8 +32,12 @@ final readonly class StatementContent
      * @return array{list<StatementBill>, list<StatementLine>}|NotFound|InvalidInput|NotAllowed
      * @throws RuntimeException
      */
-    public function check(string $propertyId, ?string $statementId, array $bills, array $lines): array|NotFound|InvalidInput|NotAllowed
-    {
+    public function check(
+        string $propertyId,
+        ?string $statementId,
+        array $bills,
+        array $lines,
+    ): array|NotFound|InvalidInput|NotAllowed {
         $ids = array_map(static fn (StatementBillInput $b): string => $b->billId, $bills);
         if (count(array_unique($ids)) !== count($ids)) {
             return new InvalidInput('DUPLICATE_BILL', ['input', 'bills'], 'A bill is listed once.');
@@ -59,7 +63,10 @@ final readonly class StatementContent
                     "Bill $bill->id is in the statement of {$other->month->asString()} already",
                 );
             }
-            $charge = $input->charge === null ? Charge::AmountToPay : Input::charge($input->charge, ['input', 'bills', 'charge']);
+            $charge = $input->charge === null ? Charge::AmountToPay : Input::charge(
+                $input->charge,
+                ['input', 'bills', 'charge'],
+            );
             if ($charge instanceof InvalidInput) {
                 return $charge;
             }

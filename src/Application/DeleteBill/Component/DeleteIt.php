@@ -39,7 +39,10 @@ final readonly class DeleteIt
         }
         $statement = $this->statements->holding([$bill->id])[$bill->id] ?? null;
         if ($statement !== null) {
-            return new NotAllowed('BILL_IN_STATEMENT', "The bill is in the statement of {$statement->month->asString()}");
+            return new NotAllowed(
+                'BILL_IN_STATEMENT',
+                "The bill is in the statement of {$statement->month->asString()}",
+            );
         }
         $view = $this->views->bill($bill);
         $this->transaction->run(function () use ($bill): void {

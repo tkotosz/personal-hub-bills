@@ -27,7 +27,8 @@ use Turnout\Pipelines;
  * created in or moved into the drop folder imports the folder: that moves files in files, never
  * inside a transaction that could roll back, and running it twice changes nothing, so it is not
  * deduplicated (the service's own moves out of the folder are announced too, and pass by). Any
- * other event is handled once, deduplicated by its id in the work's transaction. A use case's `BrokenPipe` throws, so the
+ * other event is handled once, deduplicated by its id in the work's transaction. A use case's `BrokenPipe` throws, so
+ * the
  * message goes back on the queue and is tried again in a later round.
  */
 final readonly class HandleEvent
@@ -90,7 +91,10 @@ final readonly class HandleEvent
             ? array_values(array_filter($data['services'], is_string(...)))
             : null;
 
-        return new ReindexAsked(is_string($data['reindexId'] ?? null) ? $data['reindexId'] : $event->getId(), $services);
+        return new ReindexAsked(
+            is_string($data['reindexId'] ?? null) ? $data['reindexId'] : $event->getId(),
+            $services,
+        );
     }
 
     /** @throws RuntimeException when the use case's store is down */

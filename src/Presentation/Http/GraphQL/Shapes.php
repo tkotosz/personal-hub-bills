@@ -175,7 +175,8 @@ final readonly class Shapes
      * A connection of nodes from an offset.
      *
      * @param list<array<string, mixed>> $nodes
-     * @return array{nodes: list<array<string, mixed>>, pageInfo: array{hasNextPage: bool, endCursor: ?string}, totalCount: int}
+     * @return array{nodes: list<array<string, mixed>>, pageInfo: array{hasNextPage: bool, endCursor: ?string},
+     * totalCount: int}
      */
     public static function page(array $nodes, bool $hasNextPage, int $totalCount, int $offset): array
     {
@@ -193,8 +194,16 @@ final readonly class Shapes
     public static function userErrors(InvalidInput|NotFound|NotAllowed $error): array
     {
         return [match (true) {
-            $error instanceof InvalidInput => ['path' => $error->path, 'code' => $error->code, 'message' => $error->message],
-            $error instanceof NotFound => ['path' => null, 'code' => 'NOT_FOUND', 'message' => "$error->message: $error->id"],
+            $error instanceof InvalidInput => [
+                'path' => $error->path,
+                'code' => $error->code,
+                'message' => $error->message,
+            ],
+            $error instanceof NotFound => [
+                'path' => null,
+                'code' => 'NOT_FOUND',
+                'message' => "$error->message: $error->id",
+            ],
             $error instanceof NotAllowed => ['path' => null, 'code' => $error->code, 'message' => $error->message],
         }];
     }

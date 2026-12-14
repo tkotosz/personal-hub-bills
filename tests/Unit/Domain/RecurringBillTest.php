@@ -18,8 +18,14 @@ final class RecurringBillTest extends TestCase
     {
         $recurring = self::recurring('2026-11', null);
 
-        self::assertSame(['2026-11', '2026-12', '2027-01'], self::months($recurring->monthsUntil(self::month('2027-01'))));
-        self::assertSame(['2026-11'], self::months($recurring->endingWith(self::month('2026-11'))->monthsUntil(self::month('2027-01'))));
+        self::assertSame(
+            ['2026-11', '2026-12', '2027-01'],
+            self::months($recurring->monthsUntil(self::month('2027-01'))),
+        );
+        self::assertSame(
+            ['2026-11'],
+            self::months($recurring->endingWith(self::month('2026-11'))->monthsUntil(self::month('2027-01'))),
+        );
         self::assertSame([], self::months($recurring->monthsUntil(self::month('2026-10'))));
     }
 

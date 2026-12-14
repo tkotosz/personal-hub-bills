@@ -33,7 +33,9 @@ final readonly class Views
     {
         $known = $this->properties->identifiers();
         $ambiguous = PropertyMatcher::ambiguous($known);
-        $own = array_values(array_filter($known, static fn (KnownIdentifier $k): bool => $k->propertyId === $property->id));
+        $own = array_values(
+            array_filter($known, static fn (KnownIdentifier $k): bool => $k->propertyId === $property->id),
+        );
 
         return new PropertyView(
             $property,

@@ -42,7 +42,8 @@ final readonly class ShareDocuments
                 continue;
             }
             $name = $bill->document->name();
-            $documents[isset($documents[$name]) ? "$bill->id-$name" : $name] = $this->files->bytes($bill->document->fileId);
+            $key = isset($documents[$name]) ? "$bill->id-$name" : $name;
+            $documents[$key] = $this->files->bytes($bill->document->fileId);
         }
         if ($documents === []) {
             return new NotAllowed('NOTHING_TO_SHARE', 'None of the statement\'s bills has a document');

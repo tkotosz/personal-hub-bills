@@ -18,23 +18,27 @@ final class GraphQLSharesTest extends TestCase
     public function testALinkIsMadeForAFile(): void
     {
         $sent = [];
-        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent): JsonMockResponse {
+        $answer = static function (string $method, string $url, array $options) use (&$sent): JsonMockResponse {
             $sent = [$method, $url, $options];
 
             return new JsonMockResponse(['data' => ['createShare' => [
                 'share' => ['url' => 'https://share.example/t1', 'expiresAt' => '2027-01-13T10:00:00.000Z'],
                 'userErrors' => [],
             ]]]);
-        });
+        };
 
-        $link = new GraphQLShares($http, 'http://shares:8080/graphql/admin', 'bills.token')->create('z1', 30);
+        $shares = new GraphQLShares(new MockHttpClient($answer), 'http://shares:8080/graphql/admin', 'bills.token');
+        $link = $shares->create('z1', 30);
 
         self::assertSame('https://share.example/t1', $link['url']);
         self::assertSame('2027-01-13', $link['expiresAt']?->format('Y-m-d'));
         self::assertSame(['POST', 'http://shares:8080/graphql/admin'], [$sent[0], $sent[1]]);
         $options = $sent[2];
         self::assertIsArray($options);
-        self::assertContains('authorization: Bearer bills.token', is_array($options['headers'] ?? null) ? $options['headers'] : []);
+        self::assertContains(
+            'authorization: Bearer bills.token',
+            is_array($options['headers'] ?? null) ? $options['headers'] : [],
+        );
         $body = json_decode(is_string($options['body'] ?? null) ? $options['body'] : '{}', true);
         self::assertIsArray($body);
         self::assertSame(['input' => ['fileId' => 'z1', 'expiresInDays' => 30]], $body['variables'] ?? null);

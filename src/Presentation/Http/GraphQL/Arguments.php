@@ -125,8 +125,9 @@ final readonly class Arguments
     public static function paging(array $args): array
     {
         $first = max(1, min(100, self::int($args, 'first') ?? 20));
+        $cursor = self::string($args, 'after') ?? '';
         // false is an answer here, not a failure: a cursor that is not ours
-        $after = base64_decode(self::string($args, 'after') ?? '', true); // @phpstan-ignore theCodingMachineSafe.function
+        $after = base64_decode($cursor, true); // @phpstan-ignore theCodingMachineSafe.function
         $offset = is_string($after) && ctype_digit($after) ? (int) $after : 0;
 
         return [$first, $offset];

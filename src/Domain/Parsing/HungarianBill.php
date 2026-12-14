@@ -60,7 +60,8 @@ final readonly class HungarianBill
     {
         if (
             preg_match(
-                '/(?:Elszámolt|Elszámolási|Számlázott) időszak:?\s+(\d{4}[.\-]\d{2}[.\-]\d{2})\.?\s*-\s*(\d{4}[.\-]\d{2}[.\-]\d{2})/u',
+                '/(?:Elszámolt|Elszámolási|Számlázott) időszak:?\s+(\d{4}[.\-]\d{2}[.\-]\d{2})\.?\s*-\s*'
+                . '(\d{4}[.\-]\d{2}[.\-]\d{2})/u',
                 $text,
                 $match,
             ) !== 1

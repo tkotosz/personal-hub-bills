@@ -68,7 +68,10 @@ final readonly class AddIt
                 return new NotFound($manual->documentFileId, 'No such file in the bills folder');
             }
             if (str_starts_with($file->path, BillFiles::IMPORT . '/')) {
-                return new NotAllowed('DOCUMENT_IN_IMPORT', 'The photo is in the drop folder, where it is imported as a bill');
+                return new NotAllowed(
+                    'DOCUMENT_IN_IMPORT',
+                    'The photo is in the drop folder, where it is imported as a bill',
+                );
             }
         }
         $document = null;

@@ -116,7 +116,8 @@ final readonly class PostgresBills implements Bills
         }
         $marks = implode(', ', array_fill(0, count($ids), 'CAST(? AS uuid)'));
         $some = [];
-        foreach ($this->database->rows('SELECT ' . BillRows::select() . " FROM bills WHERE id IN ($marks)", $ids) as $row) {
+        $rows = $this->database->rows('SELECT ' . BillRows::select() . " FROM bills WHERE id IN ($marks)", $ids);
+        foreach ($rows as $row) {
             $bill = BillRows::bill($row);
             $some[$bill->id] = $bill;
         }

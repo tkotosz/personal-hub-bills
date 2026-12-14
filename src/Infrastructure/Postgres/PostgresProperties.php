@@ -66,7 +66,10 @@ final readonly class PostgresProperties implements Properties
     public function identifiers(): array
     {
         $known = [];
-        foreach ($this->database->rows('SELECT value, kind, property_id FROM property_identifiers ORDER BY learned_at, value') as $row) {
+        $rows = $this->database->rows(
+            'SELECT value, kind, property_id FROM property_identifiers ORDER BY learned_at, value',
+        );
+        foreach ($rows as $row) {
             $kind = NumberKind::tryFrom(Database::string($row, 'kind') ?? '');
             $value = Database::string($row, 'value');
             if ($kind === null || $value === null) {

@@ -119,7 +119,10 @@ final readonly class ImportWaiting
     /** The bill's file moved from the drop folder to its property's folder, or to `bills/unknown/`. */
     private function file(Bill $bill, StoredFile $file): Bill
     {
-        $moved = $this->files->moveTo($file, $bill->propertyId === null ? BillFiles::UNKNOWN : "bills/$bill->propertyId");
+        $moved = $this->files->moveTo(
+            $file,
+            $bill->propertyId === null ? BillFiles::UNKNOWN : "bills/$bill->propertyId",
+        );
         if ($bill->document === null || $bill->document->path === $moved->path) {
             return $bill;
         }

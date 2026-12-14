@@ -50,14 +50,26 @@ final readonly class Address
         $floorDoor = $floorDoor === null || trim($floorDoor) === '' ? null : trim($floorDoor);
         foreach (['postcode' => $postcode, 'city' => $city, 'street' => $street, 'number' => $number] as $name => $v) {
             if ($v === '' || mb_strlen($v) > 100) {
-                return new InvalidInput('INVALID_ADDRESS', ['address', $name], "The address needs a $name (at most 100 characters).");
+                return new InvalidInput(
+                    'INVALID_ADDRESS',
+                    ['address', $name],
+                    "The address needs a $name (at most 100 characters).",
+                );
             }
         }
         if ($floorDoor !== null && mb_strlen($floorDoor) > 100) {
-            return new InvalidInput('INVALID_ADDRESS', ['address', 'floorDoor'], 'A floor and door is at most 100 characters.');
+            return new InvalidInput(
+                'INVALID_ADDRESS',
+                ['address', 'floorDoor'],
+                'A floor and door is at most 100 characters.',
+            );
         }
         if (self::streetWords($street) === []) {
-            return new InvalidInput('INVALID_ADDRESS', ['address', 'street'], 'The street needs a name, not only its kind.');
+            return new InvalidInput(
+                'INVALID_ADDRESS',
+                ['address', 'street'],
+                'The street needs a name, not only its kind.',
+            );
         }
 
         return new self($postcode, $city, $street, $number, $floorDoor);
@@ -89,7 +101,8 @@ final readonly class Address
             if (array_slice($after, 0, count($number)) !== $number) {
                 continue;
             }
-            if ($unit === [] || array_slice(self::unitWords(implode(' ', array_slice($after, count($number)))), 0, count($unit)) === $unit) {
+            $rest = self::unitWords(implode(' ', array_slice($after, count($number))));
+            if ($unit === [] || array_slice($rest, 0, count($unit)) === $unit) {
                 return true;
             }
         }
@@ -105,7 +118,9 @@ final readonly class Address
     /** `1234 Sampletown, Sample utca 12. 2/5` */
     public function asString(): string
     {
-        return "$this->postcode $this->city, $this->street $this->number" . ($this->floorDoor === null ? '' : " $this->floorDoor");
+        $unit = $this->floorDoor === null ? '' : " $this->floorDoor";
+
+        return "$this->postcode $this->city, $this->street $this->number$unit";
     }
 
     /** @return list<string> */

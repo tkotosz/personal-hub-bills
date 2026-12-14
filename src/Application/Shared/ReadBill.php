@@ -41,7 +41,10 @@ final readonly class ReadBill
         if ($parser === null) {
             $reason = $text->isEmpty() ? 'No text in it (a scanned image?)' : 'No parser knows this bill';
 
-            return new IdentifiedBill($bill->read(new BillFields(), $reason, null, $this->clock->now()), PropertyMatch::none($reason));
+            return new IdentifiedBill(
+                $bill->read(new BillFields(), $reason, null, $this->clock->now()),
+                PropertyMatch::none($reason),
+            );
         }
         $found = $parser->identify($text);
         $match = $this->matcher->match(

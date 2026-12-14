@@ -103,8 +103,12 @@ final readonly class BillRows
 
         return new Bill(
             Database::id($row),
-            BillOrigin::tryFrom(Database::string($row, 'origin') ?? '') ?? throw new RuntimeException('A stored bill has no origin'),
-            BillState::tryFrom(Database::string($row, 'state') ?? '') ?? throw new RuntimeException('A stored bill has no state'),
+            BillOrigin::tryFrom(
+                Database::string($row, 'origin') ?? '',
+            ) ?? throw new RuntimeException('A stored bill has no origin'),
+            BillState::tryFrom(
+                Database::string($row, 'state') ?? '',
+            ) ?? throw new RuntimeException('A stored bill has no state'),
             Database::string($row, 'property_id'),
             new BillFields(
                 provider: Database::string($row, 'provider'),

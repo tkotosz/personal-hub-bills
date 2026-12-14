@@ -30,7 +30,10 @@ final readonly class GraphQLShares implements Shares
         try {
             $response = $this->http->request('POST', $this->url, [
                 'headers' => ['authorization' => 'Bearer ' . $this->token],
-                'json' => ['query' => self::CREATE, 'variables' => ['input' => ['fileId' => $fileId, 'expiresInDays' => $days]]],
+                'json' => [
+                    'query' => self::CREATE,
+                    'variables' => ['input' => ['fileId' => $fileId, 'expiresInDays' => $days]],
+                ],
                 'timeout' => 30,
             ]);
             $body = $response->toArray(false);

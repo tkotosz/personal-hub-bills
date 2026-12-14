@@ -77,7 +77,10 @@ final readonly class PostgresRecurringBills implements RecurringBills
 
         return array_values(array_filter(array_map(
             static fn (array $row): ?string => Database::string($row, 'month'),
-            $this->database->rows('SELECT month FROM recurring_months WHERE recurring_id = ? ORDER BY month', [$recurringId]),
+            $this->database->rows(
+                'SELECT month FROM recurring_months WHERE recurring_id = ? ORDER BY month',
+                [$recurringId],
+            ),
         ), is_string(...)));
     }
 
@@ -122,12 +125,18 @@ final readonly class PostgresRecurringBills implements RecurringBills
             Database::id($row),
             Database::id($row, 'property_id'),
             $label,
-            BillType::tryFrom(Database::string($row, 'type') ?? '') ?? throw new RuntimeException('A stored recurring bill has no type'),
+            BillType::tryFrom(Database::string($row, 'type') ?? '') ?? throw new RuntimeException(
+                'A stored recurring bill has no type',
+            ),
             $amounts,
-            Month::from(Database::string($row, 'first_month') ?? '') ?? throw new RuntimeException('A stored recurring bill has no first month'),
+            Month::from(Database::string($row, 'first_month') ?? '') ?? throw new RuntimeException(
+                'A stored recurring bill has no first month',
+            ),
             $last === null ? null : Month::from($last),
             Database::string($row, 'currency') ?? 'HUF',
-            Database::time($row['created_at'] ?? null) ?? throw new RuntimeException('A stored recurring bill has no time'),
+            Database::time($row['created_at'] ?? null) ?? throw new RuntimeException(
+                'A stored recurring bill has no time',
+            ),
         );
     }
 }
