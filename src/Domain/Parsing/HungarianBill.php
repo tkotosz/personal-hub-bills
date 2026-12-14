@@ -52,15 +52,18 @@ final readonly class HungarianBill
 
     public static function dueOn(string $text): ?Day
     {
-        return self::day(self::first('/Fizetési határidő:?\s*(\d{4}[.\-]\d{2}[.\-]\d{2})/u', $text));
+        return self::day(self::first('/Fizetési határid.:?\s*(\d{4}[.\-]\d{2}[.\-]\d{2})/u', $text));
     }
 
-    /** The usage period: `Elszámolt időszak` or `Elszámolási időszak`, `2026.10.09. - 2026.11.08`. */
+    /**
+     * The usage period: `Elszámolt időszak` or `Elszámolási időszak`, `2026.10.09. - 2026.11.08`. The
+     * `ő` may come out of a PDF's font as another character: any one is taken there.
+     */
     public static function period(string $text): ?Period
     {
         if (
             preg_match(
-                '/(?:Elszámolt|Elszámolási|Számlázott) időszak:?\s+(\d{4}[.\-]\d{2}[.\-]\d{2})\.?\s*-\s*'
+                '/(?:Elszámolt|Elszámolási|Számlázott) id.szak:?\s+(\d{4}[.\-]\d{2}[.\-]\d{2})\.?\s*-\s*'
                 . '(\d{4}[.\-]\d{2}[.\-]\d{2})/u',
                 $text,
                 $match,
