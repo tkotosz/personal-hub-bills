@@ -36,13 +36,14 @@ mutation BillsForgetIdentifier($propertyId: ID!, $value: String!)
 }
 
 query BillsList($propertyId: ID, $state: BillState, $type: BillType, $provider: String, $periodFrom: String, $periodTo: String, $inStatement: Boolean, $first: Int = 50, $after: String)
-@mcpTool(name: "bills_list", description: "The owner's bills, the latest usage period first: by property, state (UNASSIGNED: no property found; UNREADABLE: fields not read; PARSED), type, provider, usage period overlapping periodFrom..periodTo (YYYY-MM-DD), and inStatement (true: in an active statement; false: in none). Amounts are whole forints. Before preparing a statement, check that nothing is UNASSIGNED or UNREADABLE. Page with `after` = the previous page's endCursor.") {
+@mcpTool(name: "bills_list", description: "The owner's bills, the latest usage period first: by property, state (UNASSIGNED: no property found; UNREADABLE: fields not read; PARSED), type, provider, usage period overlapping periodFrom..periodTo (YYYY-MM-DD), and inStatement (true: in an active statement; false: waiting to be passed on, i.e. in none and not handled outside the hub). Amounts are whole forints. Before preparing a statement, check that nothing is UNASSIGNED or UNREADABLE. Page with `after` = the previous page's endCursor.") {
   bills(filter: { propertyId: $propertyId, state: $state, type: $type, provider: $provider, periodFrom: $periodFrom, periodTo: $periodTo, inStatement: $inStatement }, first: $first, after: $after) {
     nodes {
       id state reason origin propertyId propertyName provider type label number kind
       issuedOn periodFrom periodTo dueOn total amountToPay balance currency
       document { fileId name }
       statement { id month status }
+      handledOutside { note }
     }
     pageInfo { hasNextPage endCursor }
     totalCount
@@ -57,6 +58,7 @@ query BillsGet($id: ID!)
     numbers { kind value } placeAddress parser corrected recurringBillId recurringMonth
     document { fileId path name mediaType }
     statement { id month status }
+    handledOutside { note at }
     createdAt updatedAt
   }
 }
@@ -108,6 +110,22 @@ mutation BillsDelete($id: ID!)
   deleteBill(id: $id) {
     bill { id provider type label periodFrom periodTo }
     userErrors { code message }
+  }
+}
+
+mutation BillsMarkHandledOutside($billIds: [ID!]!, $note: String!)
+@mcpTool(name: "bills_mark_handled_outside", description: "Marks bills as passed on (or settled, or deliberately not charged) outside the hub, with a note saying how: no statement takes them, and bills_list with inStatement: false no longer shows them. All or none: a bill already in a statement is refused. Ask the owner first.", confirm: "always") {
+  markBillsHandledOutside(input: { billIds: $billIds, note: $note }) {
+    bills { id provider type periodFrom periodTo handledOutside { note } }
+    userErrors { path code message }
+  }
+}
+
+mutation BillsUnmarkHandledOutside($id: ID!)
+@mcpTool(name: "bills_unmark_handled_outside", description: "Takes the handled-outside mark off a bill marked by mistake, so it waits to be passed on again.") {
+  unmarkBillHandledOutside(id: $id) {
+    bill { id provider type periodFrom periodTo handledOutside { note } }
+    userErrors { path code message }
   }
 }
 

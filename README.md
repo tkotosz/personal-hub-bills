@@ -21,6 +21,8 @@ Headless: used through Claude (`mcp-tools/admin.graphql`); screens come later in
   later reading keeps the corrected fields), read again, entered by hand (no PDF), deleted.
   An identifier learned by mistake (known for two properties, so no longer used) is forgotten on
   the wrong property (`forgetIdentifier`).
+  Bills passed on before the hub kept statements are marked handled outside it
+  (`markBillsHandledOutside`): no statement takes them, and they no longer wait to be passed on.
 - **Recurring bills** make each month's bill from the first of the month; missed months are
   caught up, a month is made once, a new amount applies from a month on.
 - **Statements:** a bill is in at most one, a property has one a month (both enforced by the

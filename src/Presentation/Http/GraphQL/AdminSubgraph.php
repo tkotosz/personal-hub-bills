@@ -34,6 +34,9 @@ use App\Application\ListProperties\Data\PropertiesQuery;
 use App\Application\ListProperties\ListProperties;
 use App\Application\ListStatements\Data\StatementsQuery;
 use App\Application\ListStatements\ListStatements;
+use App\Application\MarkHandledOutside\Data\HandledOutsideMarking;
+use App\Application\MarkHandledOutside\Data\Marked;
+use App\Application\MarkHandledOutside\MarkHandledOutside;
 use App\Application\MarkStatementPaid\MarkStatementPaid;
 use App\Application\MarkStatementSent\Data\Sending;
 use App\Application\MarkStatementSent\Data\Sent;
@@ -47,6 +50,7 @@ use App\Application\ShareStatement\ShareStatement;
 use App\Application\ShowBill\ShowBill;
 use App\Application\ShowProperty\ShowProperty;
 use App\Application\ShowStatement\ShowStatement;
+use App\Application\UnmarkHandledOutside\UnmarkHandledOutside;
 use App\Application\UpdateProperty\Data\PropertyChange;
 use App\Application\UpdateProperty\UpdateProperty;
 use App\Application\UpdateStatement\Data\StatementChange;
@@ -106,6 +110,12 @@ final class AdminSubgraph
                 'Mutation.addManualBill' => fn (mixed $r, array $a): array => $this->addManualBill($a),
                 'Mutation.deleteBill' => fn (mixed $r, array $a): array => self::payload(
                     $this->pipelines->run(DeleteBill::class, new ById(self::id($a))),
+                    'bill',
+                    Shapes::bill(...),
+                ),
+                'Mutation.markBillsHandledOutside' => fn (mixed $r, array $a): array => $this->markHandled($a),
+                'Mutation.unmarkBillHandledOutside' => fn (mixed $r, array $a): array => self::payload(
+                    $this->pipelines->run(UnmarkHandledOutside::class, new ById(self::id($a))),
                     'bill',
                     Shapes::bill(...),
                 ),
@@ -380,6 +390,30 @@ final class AdminSubgraph
             Arguments::string($input, 'documentFileId'),
             Arguments::string($input, 'currency') ?? 'HUF',
         )), 'bill', Shapes::bill(...));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function markHandled(array $args): array
+    {
+        $input = Arguments::input($args);
+        $ids = is_array($input['billIds'] ?? null) ? array_values(array_filter($input['billIds'], is_string(...))) : [];
+        $marked = $this->pipelines->run(
+            MarkHandledOutside::class,
+            new HandledOutsideMarking($ids, Arguments::string($input, 'note') ?? ''),
+        );
+
+        return match (true) {
+            $marked instanceof BrokenPipe => throw new RuntimeException(
+                'The bills could not be marked',
+                0,
+                $marked->exception,
+            ),
+            $marked instanceof Marked => ['bills' => array_map(Shapes::bill(...), $marked->bills), 'userErrors' => []],
+            default => ['bills' => [], 'userErrors' => Shapes::userErrors($marked)],
+        };
     }
 
     /**

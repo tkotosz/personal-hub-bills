@@ -13,6 +13,7 @@ use App\Domain\BillType;
 use App\Domain\Day;
 use App\Domain\Document;
 use App\Domain\FoundNumber;
+use App\Domain\HandledOutside;
 use App\Domain\Month;
 use App\Domain\NumberKind;
 use App\Domain\Period;
@@ -28,7 +29,7 @@ final readonly class BillRows
     public const string COLUMNS = 'id, origin, state, property_id, provider, type, number, issued_on, period_from, '
         . 'period_to, due_on, kind, total, amount_to_pay, balance, currency, numbers, place_address, document_file_id, '
         . 'document_path, document_sha256, document_media_type, reason, parser, label, recurring_id, recurring_month, '
-        . 'corrected, created_at, updated_at';
+        . 'corrected, created_at, updated_at, handled_outside_note, handled_outside_at';
 
     /** The columns as selected: dates as `YYYY-MM-DD`, times as text, JSON as text. */
     public static function select(): string
@@ -37,7 +38,7 @@ final readonly class BillRows
         foreach (explode(', ', self::COLUMNS) as $column) {
             $columns[] = match ($column) {
                 'issued_on', 'period_from', 'period_to', 'due_on' => "to_char($column, 'YYYY-MM-DD') AS $column",
-                'created_at', 'updated_at' => Database::timeColumn($column),
+                'created_at', 'updated_at', 'handled_outside_at' => Database::timeColumn($column),
                 'numbers', 'corrected' => "$column::text AS $column",
                 default => $column,
             };
@@ -85,6 +86,8 @@ final readonly class BillRows
             json_encode($bill->corrected),
             Database::written($bill->createdAt),
             Database::written($bill->updatedAt),
+            $bill->handledOutside?->note,
+            Database::written($bill->handledOutside?->at),
         ];
     }
 
@@ -136,7 +139,20 @@ final readonly class BillRows
             self::strings(Database::string($row, 'corrected') ?? '[]'),
             Database::time($row['created_at'] ?? null) ?? throw new RuntimeException('A stored bill has no time'),
             Database::time($row['updated_at'] ?? null) ?? throw new RuntimeException('A stored bill has no time'),
+            self::handledOutside($row),
         );
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function handledOutside(array $row): ?HandledOutside
+    {
+        $at = Database::time($row['handled_outside_at'] ?? null);
+        if ($at === null) {
+            return null;
+        }
+        $handled = HandledOutside::from(Database::string($row, 'handled_outside_note') ?? '', $at);
+
+        return $handled instanceof HandledOutside ? $handled : throw new RuntimeException('A stored bill has no note');
     }
 
     /** @param array<string, mixed> $row */

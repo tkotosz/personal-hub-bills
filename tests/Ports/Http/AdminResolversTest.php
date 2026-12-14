@@ -28,6 +28,8 @@ use App\Application\ListProperties\Data\PropertyList;
 use App\Application\ListProperties\ListProperties;
 use App\Application\ListStatements\Data\StatementsQuery;
 use App\Application\ListStatements\ListStatements;
+use App\Application\MarkHandledOutside\Data\HandledOutsideMarking;
+use App\Application\MarkHandledOutside\MarkHandledOutside;
 use App\Application\MarkStatementPaid\MarkStatementPaid;
 use App\Application\ReparseBills\Data\Reparse;
 use App\Application\ReparseBills\ReparseBills;
@@ -39,6 +41,7 @@ use App\Application\ShareStatement\ShareStatement;
 use App\Application\ShowBill\ShowBill;
 use App\Application\ShowProperty\ShowProperty;
 use App\Application\ShowStatement\ShowStatement;
+use App\Application\UnmarkHandledOutside\UnmarkHandledOutside;
 use App\Application\UpdateProperty\Data\PropertyChange;
 use App\Application\UpdateProperty\UpdateProperty;
 use App\Application\Views\StatementList;
@@ -162,6 +165,19 @@ final class AdminResolversTest extends TestCase
         yield 'deleteBill' => [
             'mutation { deleteBill(id: "b1") { userErrors { code } } }',
             DeleteBill::class,
+            new ById('b1'),
+            $missing,
+        ];
+        yield 'markBillsHandledOutside' => [
+            'mutation { markBillsHandledOutside(input: {billIds: ["b1", "b2"], note: "passed on before the hub"}) '
+            . '{ userErrors { code } } }',
+            MarkHandledOutside::class,
+            new HandledOutsideMarking(['b1', 'b2'], 'passed on before the hub'),
+            $missing,
+        ];
+        yield 'unmarkBillHandledOutside' => [
+            'mutation { unmarkBillHandledOutside(id: "b1") { userErrors { code } } }',
+            UnmarkHandledOutside::class,
             new ById('b1'),
             $missing,
         ];

@@ -16,6 +16,7 @@ use App\Domain\Charge;
 use App\Domain\Day;
 use App\Domain\Document;
 use App\Domain\FoundNumber;
+use App\Domain\HandledOutside;
 use App\Domain\KnownIdentifier;
 use App\Domain\Month;
 use App\Domain\NumberKind;
@@ -258,6 +259,14 @@ final class StoresTest extends TestCase
             $ids(new BillQuery(periodFrom: self::day('2026-11-15'), periodTo: self::day('2026-11-20'))),
         );
         self::assertSame([self::BILL3, self::BILL2], $ids(new BillQuery(inStatement: false)));
+        $handled = HandledOutside::from('passed on before the hub', new DateTimeImmutable('2026-12-14T10:00:00Z'));
+        self::assertInstanceOf(HandledOutside::class, $handled);
+        $marked = $stores->bills->get(self::BILL2)?->handledOutside($handled);
+        self::assertNotNull($marked);
+        $stores->bills->save($marked);
+        self::assertEquals($marked, $stores->bills->get(self::BILL2));
+        self::assertSame([self::BILL3], $ids(new BillQuery(inStatement: false)));
+        self::assertSame(3, $stores->bills->find(new BillQuery(), 10, 0)->totalCount);
         self::assertSame([self::BILL1], $ids(new BillQuery(inStatement: true)));
         self::assertSame([], $ids(new BillQuery(state: BillState::Unreadable)));
         self::assertSame([self::BILL2], $ids(new BillQuery(), 1, 1));

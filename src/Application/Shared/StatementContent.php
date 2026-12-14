@@ -16,9 +16,9 @@ use App\Domain\Statements;
 use RuntimeException;
 
 /**
- * A statement's bills and lines checked: each bill exists, is the property's, is `PARSED`, is
- * listed once, and is in no other active statement (a bill is in at most one); each line has a
- * label. The amounts are the service's to add up (StatementTotals), never the caller's.
+ * A statement's bills and lines checked: each bill exists, is the property's, was not handled
+ * outside the hub, is `PARSED`, is listed once, and is in no other active statement (a bill is in
+ * at most one); each line has a label. The amounts are the service's to add up (StatementTotals), never the caller's.
  */
 final readonly class StatementContent
 {
@@ -52,6 +52,12 @@ final readonly class StatementContent
             }
             if ($bill->propertyId !== $propertyId) {
                 return new NotAllowed('OTHER_PROPERTY', "Bill $bill->id is not the statement's property's");
+            }
+            if ($bill->handledOutside !== null) {
+                return new NotAllowed(
+                    'HANDLED_OUTSIDE',
+                    "Bill $bill->id was passed on outside the hub ({$bill->handledOutside->note})",
+                );
             }
             if ($bill->state !== BillState::Parsed) {
                 return new NotAllowed('BILL_NOT_PARSED', "Bill $bill->id is {$bill->state->value}: correct it first");
