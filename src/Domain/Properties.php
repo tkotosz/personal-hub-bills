@@ -45,4 +45,12 @@ interface Properties
      * @throws RuntimeException
      */
     public function learn(string $propertyId, array $numbers, DateTimeImmutable $at): void;
+
+    /**
+     * Forgets an identifier for one property (learned by mistake); other properties keep theirs.
+     *
+     * @return bool whether the property knew it
+     * @throws RuntimeException
+     */
+    public function forget(string $propertyId, string $value): bool;
 }

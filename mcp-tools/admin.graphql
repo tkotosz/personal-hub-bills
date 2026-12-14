@@ -27,6 +27,14 @@ mutation BillsUpdateProperty($id: ID!, $name: String, $address: PropertyAddressI
   }
 }
 
+mutation BillsForgetIdentifier($propertyId: ID!, $value: String!)
+@mcpTool(name: "bills_forget_identifier", description: "Makes a property forget a place-of-use identifier it learned by mistake. When a bill was matched to the wrong property and moved with bills_assign, both properties know its identifier, which is then ambiguous and no longer used: forget it on the wrong property (bills_properties shows each property's identifiers and which are ambiguous), and later bills of that place follow the right one again. Bills stay where they are.") {
+  forgetIdentifier(input: { propertyId: $propertyId, value: $value }) {
+    property { id name identifiers { value kind ambiguous } }
+    userErrors { path code message }
+  }
+}
+
 query BillsList($propertyId: ID, $state: BillState, $type: BillType, $provider: String, $periodFrom: String, $periodTo: String, $inStatement: Boolean, $first: Int = 50, $after: String)
 @mcpTool(name: "bills_list", description: "The owner's bills, the latest usage period first: by property, state (UNASSIGNED: no property found; UNREADABLE: fields not read; PARSED), type, provider, usage period overlapping periodFrom..periodTo (YYYY-MM-DD), and inStatement (true: in an active statement; false: in none). Amounts are whole forints. Before preparing a statement, check that nothing is UNASSIGNED or UNREADABLE. Page with `after` = the previous page's endCursor.") {
   bills(filter: { propertyId: $propertyId, state: $state, type: $type, provider: $provider, periodFrom: $periodFrom, periodTo: $periodTo, inStatement: $inStatement }, first: $first, after: $after) {

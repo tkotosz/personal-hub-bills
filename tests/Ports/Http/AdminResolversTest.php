@@ -21,6 +21,8 @@ use App\Application\DeleteBill\DeleteBill;
 use App\Application\DeleteStatement\DeleteStatement;
 use App\Application\EndRecurringBill\Data\RecurringEnd;
 use App\Application\EndRecurringBill\EndRecurringBill;
+use App\Application\ForgetIdentifier\Data\IdentifierToForget;
+use App\Application\ForgetIdentifier\ForgetIdentifier;
 use App\Application\ListProperties\Data\PropertiesQuery;
 use App\Application\ListProperties\Data\PropertyList;
 use App\Application\ListProperties\ListProperties;
@@ -100,6 +102,12 @@ final class AdminResolversTest extends TestCase
             'mutation { archiveProperty(id: "p1") { userErrors { code } } }',
             ArchiveProperty::class,
             new ById('p1'),
+            $missing,
+        ];
+        yield 'forgetIdentifier' => [
+            'mutation { forgetIdentifier(input: {propertyId: "p1", value: "VIZ-1"}) { userErrors { code } } }',
+            ForgetIdentifier::class,
+            new IdentifierToForget('p1', 'VIZ-1'),
             $missing,
         ];
         yield 'assignBill' => [

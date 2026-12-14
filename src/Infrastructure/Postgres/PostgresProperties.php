@@ -92,6 +92,14 @@ final readonly class PostgresProperties implements Properties
         }
     }
 
+    public function forget(string $propertyId, string $value): bool
+    {
+        return Database::isUuid($propertyId) && $this->database->execute(
+            'DELETE FROM property_identifiers WHERE property_id = ? AND value = ?',
+            [$propertyId, $value],
+        ) > 0;
+    }
+
     private static function select(): string
     {
         return self::COLUMNS . Database::timeColumn('created_at') . ', ' . Database::timeColumn('archived_at');

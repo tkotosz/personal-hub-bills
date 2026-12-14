@@ -23,6 +23,8 @@ use App\Application\DeleteBill\DeleteBill;
 use App\Application\DeleteStatement\DeleteStatement;
 use App\Application\EndRecurringBill\Data\RecurringEnd;
 use App\Application\EndRecurringBill\EndRecurringBill;
+use App\Application\ForgetIdentifier\Data\IdentifierToForget;
+use App\Application\ForgetIdentifier\ForgetIdentifier;
 use App\Application\ImportBills\Data\Imported;
 use App\Application\ImportBills\Data\ImportRun;
 use App\Application\ImportBills\ImportBills;
@@ -96,6 +98,7 @@ final class AdminSubgraph
                     'property',
                     Shapes::property(...),
                 ),
+                'Mutation.forgetIdentifier' => fn (mixed $r, array $a): array => $this->forgetIdentifier($a),
                 'Mutation.importBills' => fn (): array => $this->importBills(),
                 'Mutation.assignBill' => fn (mixed $r, array $a): array => $this->assignBill($a),
                 'Mutation.correctBill' => fn (mixed $r, array $a): array => $this->correctBill($a),
@@ -270,6 +273,20 @@ final class AdminSubgraph
             self::id($args),
             Arguments::string($input, 'name'),
             $address === [] ? null : Arguments::address($address),
+        )), 'property', Shapes::property(...));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function forgetIdentifier(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::payload($this->pipelines->run(ForgetIdentifier::class, new IdentifierToForget(
+            Arguments::string($input, 'propertyId') ?? '',
+            Arguments::string($input, 'value') ?? '',
         )), 'property', Shapes::property(...));
     }
 

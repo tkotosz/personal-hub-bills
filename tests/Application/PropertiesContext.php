@@ -7,6 +7,8 @@ namespace App\Tests\Application;
 use App\Application\ArchiveProperty\ArchiveProperty;
 use App\Application\CreateProperty\CreateProperty;
 use App\Application\CreateProperty\Data\NewProperty;
+use App\Application\ForgetIdentifier\Data\IdentifierToForget;
+use App\Application\ForgetIdentifier\ForgetIdentifier;
 use App\Application\Shared\AddressInput;
 use App\Application\Shared\ById;
 use App\Application\ShowProperty\ShowProperty;
@@ -71,6 +73,15 @@ final readonly class PropertiesContext implements Context
     {
         $this->last->value = $this->pipelines->run(ArchiveProperty::class, new ById($this->last->property($name)));
         Assert::isInstanceOf($this->last->value, PropertyView::class);
+    }
+
+    #[When('the owner makes :name forget the identifier :value')]
+    public function forgets(string $name, string $value): void
+    {
+        $this->last->value = $this->pipelines->run(
+            ForgetIdentifier::class,
+            new IdentifierToForget($this->last->property($name), $value),
+        );
     }
 
     #[Then('the property :name is at :address')]
