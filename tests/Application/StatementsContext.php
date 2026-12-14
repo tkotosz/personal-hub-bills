@@ -38,6 +38,7 @@ use ZipArchive;
 
 use function Safe\file_put_contents;
 use function Safe\preg_match_all;
+use function Safe\preg_replace;
 use function Safe\tempnam;
 use function Safe\unlink;
 
@@ -214,11 +215,11 @@ final readonly class StatementsContext implements Context
     /** @return list<StatementBillInput> the bills a step names, each charging its total when it says so */
     private function bills(string $content): array
     {
-        $content = preg_replace('/ and the line "[^"]+" of \d+/', '', $content) ?? $content;
+        $content = preg_replace('/ and the line "[^"]+" of \d+/', '', $content);
         preg_match_all('/"([^"]+)"( charging its total)?|(the recurring bill of \S+)/', $content, $found, PREG_SET_ORDER);
         $bills = [];
         foreach ($found as $match) {
-            $name = ($match[3] ?? '') !== '' ? $match[3] : $match[1];
+            $name = ($match[3] ?? '') !== '' ? $match[3] : ($match[1] ?? '');
             if (str_starts_with($name, 'the recurring bill of ')) {
                 $this->nameRecurring(substr($name, strlen('the recurring bill of ')));
             }

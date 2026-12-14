@@ -9,9 +9,9 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use InvalidArgumentException;
 use LogicException;
 use Normalizer;
-use InvalidArgumentException;
 use PDO;
 use PDOException;
 use PHPat\Selector\Selector;
@@ -20,9 +20,9 @@ use PHPat\Test\PHPat;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
 use Throwable;
+use Turnout\Pipeline\DomainError;
 use UnitEnum;
 use ZipArchive;
-use Turnout\Pipeline\DomainError;
 
 /**
  * The layers keep to themselves, checked by PHPStan (phpat; registered in phpstan.dist.neon).

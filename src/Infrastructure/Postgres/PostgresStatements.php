@@ -110,10 +110,12 @@ final readonly class PostgresStatements implements Statements
             $ids,
         );
         $statements = [];
-        foreach ($this->load(
-            "WHERE id IN (SELECT statement_id FROM statement_bills WHERE active AND bill_id IN ($marks))",
-            $ids,
-        ) as $statement) {
+        foreach (
+            $this->load(
+                "WHERE id IN (SELECT statement_id FROM statement_bills WHERE active AND bill_id IN ($marks))",
+                $ids,
+            ) as $statement
+        ) {
             $statements[$statement->id] = $statement;
         }
         $holding = [];

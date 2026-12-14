@@ -11,6 +11,7 @@ use App\Application\Shared\ReadDocument;
 use App\Application\Views\BillView;
 use App\Application\Views\Views;
 use App\Domain\Bill;
+use App\Domain\BillFiles;
 use App\Domain\Bills;
 use App\Domain\BillState;
 use App\Domain\NotAllowed;
@@ -18,7 +19,6 @@ use App\Domain\NotFound;
 use App\Domain\Properties;
 use App\Domain\Statements;
 use App\Domain\Transaction;
-use App\Domain\BillFiles;
 use Psr\Clock\ClockInterface;
 
 /**

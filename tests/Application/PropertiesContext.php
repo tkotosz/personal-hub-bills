@@ -88,7 +88,7 @@ final readonly class PropertiesContext implements Context
     #[Then('the identifier :value of :name is ambiguous')]
     public function isAmbiguous(string $value, string $name): void
     {
-        Assert::true($this->identifier($name, $value)?->ambiguous ?? false, "$value of $name is not ambiguous");
+        Assert::true($this->identifier($name, $value)?->ambiguous === true, "$value of $name is not ambiguous");
     }
 
     private function add(string $name, AddressInput $address): void

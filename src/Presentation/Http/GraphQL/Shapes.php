@@ -18,7 +18,6 @@ use App\Domain\StatementBill;
 use App\Domain\StatementLine;
 use DateTimeImmutable;
 use DateTimeZone;
-use PersonalHub\Sdk\GraphQL\Connection;
 
 /** The use cases' answers in the shapes of `schema/admin.graphql`. */
 final readonly class Shapes
@@ -184,7 +183,7 @@ final readonly class Shapes
             'nodes' => $nodes,
             'pageInfo' => [
                 'hasNextPage' => $hasNextPage,
-                'endCursor' => $hasNextPage ? Connection::encodeCursor((string) ($offset + count($nodes))) : null,
+                'endCursor' => $hasNextPage ? Arguments::cursor($offset + count($nodes)) : null,
             ],
             'totalCount' => $totalCount,
         ];

@@ -105,7 +105,7 @@ final readonly class BillsContext implements Context
     #[When('/^the (' . self::KINDS . ') bill "([^"]+)" arrives with:$/')]
     public function arrives(string $kind, string $name, TableNode $fields): void
     {
-        $this->drop($name, MadeUpBills::make($kind, $fields->getRowsHash()));
+        $this->drop($name, MadeUpBills::make($kind, self::rows($fields)));
         $this->import();
     }
 
@@ -173,7 +173,7 @@ final readonly class BillsContext implements Context
     #[When('the owner corrects :bill with:')]
     public function corrects(string $bill, TableNode $table): void
     {
-        $fields = $table->getRowsHash();
+        $fields = self::rows($table);
         $int = static fn (string $name): ?int => isset($fields[$name]) ? (int) $fields[$name] : null;
         $this->last->billName = $bill;
         $this->last->value = $this->pipelines->run(CorrectBill::class, new Correction(
@@ -351,6 +351,17 @@ final readonly class BillsContext implements Context
             array_map(static fn (BillView $v): ?string => $v->bill->label, $list->bills),
             $quoted[1],
         );
+    }
+
+    /** @return array<string, string> a table of names and values */
+    private static function rows(TableNode $table): array
+    {
+        $rows = [];
+        foreach ($table->getRows() as $row) {
+            $rows[$row[0]] = $row[1] ?? '';
+        }
+
+        return $rows;
     }
 
     /** @return non-empty-string a UUID made from a name, the same each time */

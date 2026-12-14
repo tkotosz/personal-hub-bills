@@ -15,8 +15,8 @@ use App\Domain\Bills;
 use App\Domain\InvalidInput;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
-use App\Domain\StatementStatus;
 use App\Domain\Statements;
+use App\Domain\StatementStatus;
 use App\Domain\Transaction;
 use Psr\Clock\ClockInterface;
 

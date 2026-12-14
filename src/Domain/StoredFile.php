@@ -17,8 +17,7 @@ final readonly class StoredFile
         public string $path,
         public ?string $mediaType,
         public ?string $sha256 = null,
-    )
-    {
+    ) {
     }
 
     public function name(): string
