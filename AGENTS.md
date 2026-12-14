@@ -1,4 +1,4 @@
-# A personal-hub service built with Turnout
+# bills: a personal-hub service built with Turnout
 
 See `README.md` for how it is laid out, run and checked. It meets personal-hub's service contract
 (`../personal-hub/docs/architecture.md`, section 7, and `contract/`); `make contract-verify` in
@@ -11,7 +11,8 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   (the queue's bindings and the handler: one use case per event type, deduplicated by event id),
   `src/Presentation/Cli/` (`db:migrate`, `worker:run`), `config/services.php` (database, broker,
   outbox, logger). A change that records an event records it through `EventRecorder` inside the
-  change's own transaction (`PostgresNotes::add()`).
+  change's own transaction: a use case wraps its store writes and the `Events` it causes in
+  `Transaction::run()` (one PostgreSQL transaction; the stores join an open one).
 - The labels in `compose.yaml` describe the service to the platform (personal-hub
   `contract/labels.md`): keep `personal-hub.events.publishes` / `.consumes` in step with what the
   code records and with `Subscriptions`.
@@ -29,14 +30,14 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   by hand in `src/Presentation/Cli/Cli.php`.
 - An endpoint, a use case, a command, and a flow several share, is a class making its pipeline:
   the flow returned by `__invoke()`, its `@return` naming the errors it can give, its steps named
-  by class (`->pipe(SaveNote::class)`). The kernel has the container make every class named; a
+  by class (`->pipe(KeepProperty::class)`). The kernel has the container make every class named; a
   class's dependencies go in its own constructor, never passed along.
 - A console command is marked `#[Command('group:name', …)]`: from its input class (constructor
   parameters marked `#[Argument]` / `#[Option]`) to an `Outcome`, every error answered
   (`SomethingBroke` last).
 - Steps are small classes with typed `__invoke()`. A domain error is a value returned, never an
   exception thrown.
-- A value with a rule is a value object (`NoteText`: a private constructor, `from()` giving the
+- A value with a rule is a value object (`PropertyName`: a private constructor, `from()` giving the
   value or a domain error, `asString()`, `equals()`); what holds one holds a valid one. Every
   dependency is required: no optional constructor argument with a default object.
 - PHP's functions that fail by returning `false` are called as their `Safe\` versions
@@ -69,3 +70,18 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   strict rules, the layers; PHPCS: PSR-12, and classes imported with `use`, root-namespace ones
   too: `use RuntimeException;`, never `\RuntimeException`; `vendor/bin/phpcbf` fixes what it
   reports, long lines are wrapped by hand).
+
+## Bills' own rules
+
+- Bills are read from their PDFs by parsers (`src/Domain/Parsing/`): one per provider layout,
+  listed in `Parsers`. A new provider is a new parser and its made-up test bills
+  (`tests/Support/MadeUpBills.php`, `tests/Unit/Domain/Parsing/ParsersTest.php`).
+- **Tests use made-up bills only**: invented numbers, identifiers, addresses and amounts. No real
+  bill, account number, address or amount goes into this repository.
+- A bill's property is found only by its place-of-use identifiers and place-of-use address
+  (`PropertyMatcher`, `Address::matches()`), never by the billing address or an account,
+  customer or payer number.
+- The service does all the arithmetic of statements (`StatementTotals`); nothing outside it adds
+  amounts up.
+- `pdftotext` (poppler) is in the image and in CI; the application tests stand in for it with
+  the made-up bills' text (`TextAsPdf`).

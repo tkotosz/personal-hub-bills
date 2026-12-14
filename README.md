@@ -1,26 +1,38 @@
 # bills
 
 A [personal-hub](https://github.com/tkotosz/personal-hub) service built with the
-[Turnout](https://turnout.readthedocs.io/) framework. It meets the platform's service contract
-(personal-hub `docs/architecture.md`, section 7) and is the template new Turnout services are
-made from: copy it, run `bin/rename <name>`, replace the example.
+[Turnout](https://turnout.readthedocs.io/) framework: the owner's utility bills, per property.
+Each bill's PDF is kept in the platform's files service (so in Drive), read once into a record
+(provider, usage period, amounts) and filed under the property it belongs to; fixed monthly
+charges (common cost, rent, mortgage) are bills too, made every month. On top of the bills,
+monthly **statements** record what was charged on to a tenant, and whether it was sent and paid.
+Headless: used through Claude (`mcp-tools/admin.graphql`); screens come later in the admin app.
 
-- **Admin GraphQL** at `/graphql/admin`: a Federation v2 subgraph (`schema/admin.graphql`,
-  tkotosz/graphql-federation), each field resolved by running a use case.
-- **Events** as CloudEvents on the `events` exchange: recorded in an outbox table in the change's
-  transaction, sent by the worker; the events it listens to taken from its own queue and handled
-  once each (tkotosz/cloudevents-outbox, `Pdo\` and `Amqp\`).
-- `GET /health`, `GET /metrics` (Prometheus text, `bills_…`), `GET /mcp-tools/admin.graphql`
-  (its tools for Claude).
-- **Logs** as JSON lines on the error output with `service`, `correlationId`, `traceId`; the
-  correlation id from the gateway's `x-correlation-id` (a PSR-15 middleware); **traces** through
-  OpenTelemetry's PSR-15 and PDO instrumentation, continued by the event consumer.
-- **Migrations** (`migrations/*.sql`, `Turnout\Database\Migrations`) in the `-migrate`
-  container, which also declares the service's queue.
-
-The example: a note written through GraphQL (`createBillsNote`) is kept and announced
-(`bills.note.created`); the service's own consumer takes that event from its queue and marks
-the note acknowledged (`acknowledgedAt`), once.
+- **Properties** with their address, and the place-of-use identifiers learned from their bills.
+- **Import:** a file put into `bills/import/` in files is imported when files announces it
+  (`files.file.created` / `.moved`), every hour, or on `importBills`: its text read
+  (`pdftotext`), the parser that knows the bill found (`src/Domain/Parsing/`), its property
+  matched only by what identifies the place of use (a place-of-use identifier known for one
+  property, else the place-of-use address compared loosely; never the billing address or an
+  account number), its file moved to `bills/<property id>/` (or `bills/unknown/`). Every file
+  gets a record: `PARSED`, `UNREADABLE` (with the reason) or `UNASSIGNED`; the owner is notified of
+  the last two. A document whose content is known already is a duplicate and is removed.
+- **Bills** can be assigned to a property (it learns their identifiers), corrected by hand (a
+  later reading keeps the corrected fields), read again, entered by hand (no PDF), deleted.
+- **Recurring bills** make each month's bill from the first of the month; missed months are
+  caught up, a month is made once, a new amount applies from a month on.
+- **Statements:** a bill is in at most one, a property has one a month (both enforced by the
+  database); the service adds up what is charged (each bill's amount to pay, or its total);
+  marking one sent checks the total the owner approved and shares a ZIP of its documents
+  (`bills/statements/<property id>/<month>.zip`, a share link for 30 days); a sent one is paid or
+  voided.
+- **Search documents** for every bill and statement (`bills.searchDocument.*`), resent on
+  `search.reindex.requested`.
+- The platform's contract as the starter it was made from has it
+  (personal-hub-turnout-starter): admin GraphQL subgraph, CloudEvents through an outbox
+  (`bills.bill.*`, `bills.statement.*`, `bills.notification.requested`, …), `/health`, `/metrics`
+  (`bills_outbox_pending`, `bills_bills{state}`, `bills_statements{status}`), JSON logs, traces,
+  migrations in `-migrate`.
 
 ## Running it
 
@@ -35,25 +47,19 @@ make down
 
 In personal-hub, `make contract-verify` checks it with the other services.
 
-## A new service from it
+## A new provider
 
-```sh
-cp -r personal-hub-turnout-bills personal-hub-<name> && cd personal-hub-<name>
-rm -rf .git .env.docker vendor var && git init -b main
-bin/rename <name>                 # every bills / Bills in the files
-composer update --lock            # the package's new name in composer.lock
-make up && make test && make lint
-```
-
-Then replace the example with the service's own: `src/Domain`, `src/Application`,
-`migrations/001-notes.sql`, `schema/admin.graphql`, `mcp-tools/admin.graphql`,
-`src/Presentation/Events/Subscriptions.php` and `HandleEvent`, the labels
-`personal-hub.events.*` in `compose.yaml`, `features/` and `tests/`.
+A provider whose bills no parser knows yet: its bills are imported as `UNASSIGNED` ("No parser
+knows this bill") and can be assigned and filled in by hand. To read them, add a parser in
+`src/Domain/Parsing/` (what it recognizes, the numbers and their kinds, the fields), list it in
+`Parsers`, add its made-up bill to `tests/Support/MadeUpBills.php` and a case to
+`ParsersTest`; then `reparseBills` reads the waiting bills again.
 
 ## Layout and tests
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/`,
-`src/Infrastructure/` (PostgreSQL, in memory), and the ways in: `src/Presentation/Http/`,
-`src/Presentation/Cli/` (`db:migrate`, `worker:run`) and `src/Presentation/Events/`. The five
-kinds of tests, one example of each: `features/` (Behat), `tests/Unit/`, `tests/Ports/`,
-`tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`.
+`src/Infrastructure/` (PostgreSQL, files and shares over HTTP, pdftotext, in memory), and the ways
+in: `src/Presentation/Http/`, `src/Presentation/Cli/` (`db:migrate`, `worker:run`) and
+`src/Presentation/Events/`. The five kinds of tests: `features/` (Behat, the business rules),
+`tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`.
+Tests use made-up bills only.
