@@ -225,8 +225,7 @@ final class AdminResolversTest extends TestCase
         string $useCase,
         object $command,
         object $gives,
-    ): void
-    {
+    ): void {
         $standIn = StandIn::giving($gives);
         $container = TestContainer::create([
             Pipelines::class => static fn (Container $c): Pipelines => new Pipelines($c)->with([$useCase => $standIn]),
