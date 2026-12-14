@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Architecture;
 
-use App\Application\ListNotes\ReadModel\ListedNotes;
-use App\Application\ListNotes\ReadModel\NotePage;
+use BackedEnum;
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
+use Exception;
+use LogicException;
+use Normalizer;
 use InvalidArgumentException;
 use PDO;
 use PDOException;
@@ -17,6 +20,8 @@ use PHPat\Test\PHPat;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
 use Throwable;
+use UnitEnum;
+use ZipArchive;
 use Turnout\Pipeline\DomainError;
 
 /**
@@ -37,9 +42,16 @@ final class Layers
             ->classes(
                 Selector::inNamespace('App\Domain'),
                 Selector::inNamespace('Tkotosz\NoThrow'),
+                Selector::inNamespace('Safe'),
+                Selector::classname(BackedEnum::class),
+                Selector::classname(UnitEnum::class),
                 Selector::classname(RuntimeException::class),
+                Selector::classname(LogicException::class),
                 Selector::classname(DateTimeImmutable::class),
-                // a value that can't be made (InvalidText) is a domain error, as the pipeline knows them
+                Selector::classname(DateTimeZone::class),
+                // folding accents off for comparing addresses (Words)
+                Selector::classname(Normalizer::class),
+                // what was refused (InvalidInput, NotFound, NotAllowed) is a domain error, as the pipeline knows them
                 Selector::classname(DomainError::class),
             )
             ->because('the domain is what the other layers build on');
@@ -56,8 +68,13 @@ final class Layers
                 Selector::inNamespace('App\Application'),
                 Selector::inNamespace('Turnout\Pipeline'),
                 Selector::inNamespace('Tkotosz\NoThrow'),
+                Selector::inNamespace('Safe'),
+                Selector::classname(BackedEnum::class),
+                Selector::classname(UnitEnum::class),
                 Selector::classname(RuntimeException::class),
                 Selector::classname(DateTimeImmutable::class),
+                // the owner's time zone, for the current month
+                Selector::classname(DateTimeZone::class),
                 // the time, from the clock the container gives
                 Selector::classname(ClockInterface::class),
             )
@@ -73,9 +90,6 @@ final class Layers
             ->classes(
                 Selector::inNamespace('App\Domain'),
                 Selector::inNamespace('App\Infrastructure'),
-                // the read models they implement, each listed
-                Selector::classname(ListedNotes::class),
-                Selector::classname(NotePage::class),
                 // the database, the events it records with a change, the request's correlation id
                 Selector::classname(PDO::class),
                 Selector::classname(PDOException::class),
@@ -87,6 +101,16 @@ final class Layers
                 Selector::classname(Throwable::class),
                 Selector::classname(DateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
+                Selector::classname(Exception::class),
+                Selector::classname(Closure::class),
+                Selector::classname(BackedEnum::class),
+                Selector::classname(UnitEnum::class),
+                // the clock, for new ids
+                Selector::classname(ClockInterface::class),
+                // files and shares over HTTP, pdftotext as a process, ZIPs
+                Selector::inNamespace('Symfony\Contracts\HttpClient'),
+                Selector::inNamespace('Symfony\Component\Process'),
+                Selector::classname(ZipArchive::class),
             )
             ->because('an adapter implements a domain interface or a read model; the container picks it');
     }

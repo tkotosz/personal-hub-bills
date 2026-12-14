@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\ImportBills\Component;
+
+use App\Application\ImportBills\Data\Imported;
+use App\Application\ImportBills\Data\ImportRun;
+use App\Application\Shared\Announce;
+use App\Application\Shared\ReadBill;
+use App\Application\Shared\ReadDocument;
+use App\Application\Views\Views;
+use App\Domain\Bill;
+use App\Domain\BillFields;
+use App\Domain\BillFiles;
+use App\Domain\BillOrigin;
+use App\Domain\Bills;
+use App\Domain\BillState;
+use App\Domain\Document;
+use App\Domain\Ids;
+use App\Domain\MatchedBy;
+use App\Domain\Properties;
+use App\Domain\StoredFile;
+use App\Domain\Transaction;
+use Psr\Clock\ClockInterface;
+
+/**
+ * Each file waiting in the drop folder imported (bills-plan.md, section 4):
+ *
+ * 1. a document whose content is known already is a duplicate: removed from the folder (the
+ *    same file found again, after a run stopped before moving it, is moved now);
+ * 2. its text read, the parser that knows it found, its numbers and place-of-use address;
+ * 3. its property matched by them (a match by address teaches the property its identifiers);
+ * 4. no property: recorded `UNASSIGNED`, moved to `bills/unknown/`; a property: its fields read
+ *    (`PARSED`, or `UNREADABLE` with the reason), moved to `bills/<property id>/`.
+ *
+ * Every file gets a record, so nothing is left in a folder unseen. The bill is recorded before
+ * its file moves (by its file id, which a move keeps), so a run that stops between the two
+ * finishes the move the next time. files or the stores being down throws: the next run goes on.
+ */
+final readonly class ImportWaiting
+{
+    public function __construct(
+        private BillFiles $files,
+        private Bills $bills,
+        private Properties $properties,
+        private ReadDocument $document,
+        private ReadBill $reader,
+        private Announce $announce,
+        private Transaction $transaction,
+        private Ids $ids,
+        private ClockInterface $clock,
+        private Views $views,
+    ) {
+    }
+
+    public function __invoke(ImportRun $run): Imported
+    {
+        $imported = [];
+        $duplicates = [];
+        foreach ($this->files->waiting() as $file) {
+            $bytes = $this->files->bytes($file->id);
+            $sha256 = hash('sha256', $bytes);
+            $known = $this->bills->withHash($sha256);
+            if ($known !== null && $known->document?->fileId === $file->id) {
+                $imported[] = $this->file($known, $file);
+                continue;
+            }
+            if ($known !== null) {
+                $this->files->delete($file);
+                $duplicates[] = $file->path;
+                continue;
+            }
+            $imported[] = $this->file($this->record($file, $sha256, $bytes), $file);
+        }
+
+        return new Imported($this->views->bills($imported), $duplicates);
+    }
+
+    private function record(StoredFile $file, string $sha256, string $bytes): Bill
+    {
+        $now = $this->clock->now();
+        $text = $this->document->ofBytes($bytes);
+        $new = new Bill(
+            $this->ids->next(),
+            BillOrigin::Imported,
+            BillState::Unassigned,
+            null,
+            new BillFields(),
+            [],
+            null,
+            new Document($file->id, $file->path, $sha256, $file->mediaType),
+            null,
+            null,
+            null,
+            null,
+            null,
+            [],
+            $now,
+            $now,
+        );
+        $identified = $this->reader->identify($new, $text);
+        $bill = $identified->bill;
+        $propertyId = $identified->match->propertyId;
+        if ($propertyId !== null) {
+            $bill = $this->reader->read($bill->assignedTo($propertyId, $now), $text);
+        }
+        $this->transaction->run(function () use ($bill, $identified, $now): void {
+            $this->bills->save($bill);
+            if ($identified->match->by === MatchedBy::Address && $bill->propertyId !== null) {
+                $this->properties->learn($bill->propertyId, $bill->placeNumbers(), $now);
+            }
+            $this->announce->bill($bill, 'imported');
+        });
+
+        return $bill;
+    }
+
+    /** The bill's file moved from the drop folder to its property's folder, or to `bills/unknown/`. */
+    private function file(Bill $bill, StoredFile $file): Bill
+    {
+        $moved = $this->files->moveTo($file, $bill->propertyId === null ? BillFiles::UNKNOWN : "bills/$bill->propertyId");
+        if ($bill->document === null || $bill->document->path === $moved->path) {
+            return $bill;
+        }
+        $filed = $bill->withDocument($bill->document->movedTo($moved->path), $this->clock->now());
+        $this->bills->save($filed);
+
+        return $filed;
+    }
+}

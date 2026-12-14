@@ -24,8 +24,8 @@ use Turnout\Pipeline\Stop;
  * The worker's rounds, until asked to stop: the outbox sent to the broker, then the events
  * waiting on the service's queue handled. A round that fails is logged and the next one tries
  * again (a broker restarting, a database busy). After each round it reports, so a stop (Ctrl+C,
- * SIGTERM from `docker stop`) ends it between rounds. Scheduled jobs (a daily purge of
- * soft-deleted data, `PersonalHub\Sdk\Purge\PurgeRunner`) go here too, when the service has them.
+ * SIGTERM from `docker stop`) ends it between rounds. Between rounds, the scheduled jobs that are
+ * due (`Jobs`: the hourly import of the drop folder and the recurring bills' months).
  */
 final readonly class Work
 {
@@ -33,6 +33,7 @@ final readonly class Work
         private PDO $pdo,
         private AMQPChannel $channel,
         private HandleEvent $handle,
+        private Jobs $jobs,
         private LoggerInterface $logger,
     ) {
     }
@@ -44,6 +45,7 @@ final readonly class Work
         $relay = new OutboxRelay($this->pdo, new AmqpPublisher($this->channel));
         $consumer = new AmqpConsumer($this->channel, Subscriptions::QUEUE, Subscriptions::PATTERNS);
         $failed = new FailedRounds();
+        $lastRun = null;
         for ($round = 1;; ++$round) {
             $result = $this->round($relay, $consumer);
             if ($result === null && $failed->oneMore()) {
@@ -60,6 +62,9 @@ final readonly class Work
                 $failed->none();
             }
             [$sent, $handled] = $result ?? [0, 0];
+            if (!$input->once) {
+                $lastRun = $this->jobs->due($lastRun);
+            }
             if ($input->once || (yield from Ask::for(new Round($round, $sent, $handled))) instanceof Stop) {
                 return Outcome::text()->with(Tone::Note, "Stopped after $round rounds");
             }

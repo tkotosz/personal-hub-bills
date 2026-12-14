@@ -2,11 +2,30 @@
 
 declare(strict_types=1);
 
-use App\Application\ListNotes\ReadModel\ListedNotes;
-use App\Domain\Notes;
+use App\Domain\Archives;
+use App\Domain\BillFiles;
+use App\Domain\Bills;
+use App\Domain\Events;
+use App\Domain\Ids;
+use App\Domain\PdfText;
+use App\Domain\Properties;
+use App\Domain\RecurringBills;
+use App\Domain\Shares;
+use App\Domain\Statements;
+use App\Domain\Transaction;
 use App\Infrastructure\Events\CorrelationIdExtension;
+use App\Infrastructure\Files\FilesHttp;
+use App\Infrastructure\Pdf\Pdftotext;
 use App\Infrastructure\Postgres\Connection;
-use App\Infrastructure\Postgres\PostgresNotes;
+use App\Infrastructure\Postgres\OutboxEvents;
+use App\Infrastructure\Postgres\PostgresBills;
+use App\Infrastructure\Postgres\PostgresProperties;
+use App\Infrastructure\Postgres\PostgresRecurringBills;
+use App\Infrastructure\Postgres\PostgresStatements;
+use App\Infrastructure\Postgres\PostgresTransaction;
+use App\Infrastructure\Shares\GraphQLShares;
+use App\Infrastructure\Uuid7Ids;
+use App\Infrastructure\ZipArchives;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
 use App\Presentation\Http\Middleware;
@@ -18,6 +37,7 @@ use PersonalHub\Sdk\Correlation\CorrelationId;
 use PersonalHub\Sdk\Logging\LogContext;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\HttpClient;
 use Tkotosz\CloudEventsOutbox\Amqp\AmqpUrl;
 use Tkotosz\CloudEventsOutbox\EventRecorder;
 use Tkotosz\CloudEventsOutbox\Pdo\Deduplication;
@@ -50,10 +70,35 @@ return [
         $required($c, 'MESSAGE_BROKER_URL'),
     ),
 
-    // the example's notes, kept and read in PostgreSQL
-    Notes::class => PostgresNotes::class,
-    ListedNotes::class => PostgresNotes::class,
+    // properties, bills, recurring bills and statements in PostgreSQL; their events in the outbox,
+    // in the same transaction
+    Properties::class => PostgresProperties::class,
+    Bills::class => PostgresBills::class,
+    RecurringBills::class => PostgresRecurringBills::class,
+    Statements::class => PostgresStatements::class,
+    Transaction::class => PostgresTransaction::class,
+    Events::class => OutboxEvents::class,
+    Ids::class => Uuid7Ids::class,
     ClockInterface::class => SystemClock::class,
+    // months of recurring bills are the owner's local ones (BILLS_TIME_ZONE, Europe/Budapest by default)
+    DateTimeZone::class => static fn (Container $c): DateTimeZone => new DateTimeZone(
+        $c->get(Environment::class)->variable('BILLS_TIME_ZONE') ?? 'Europe/Budapest',
+    ),
+
+    // the documents in the platform's files service (the service's own folder, bills/), read by
+    // pdftotext; statements' ZIPs shared through the shares service; both with the service's token
+    BillFiles::class => static fn (Container $c): BillFiles => new FilesHttp(
+        HttpClient::create(),
+        rtrim($c->get(Environment::class)->variable('FILES_URL') ?? 'http://files:8080', '/'),
+        $required($c, 'SERVICE_TOKEN'),
+    ),
+    Shares::class => static fn (Container $c): Shares => new GraphQLShares(
+        HttpClient::create(),
+        $c->get(Environment::class)->variable('SHARES_URL') ?? 'http://shares:8080/graphql/admin',
+        $required($c, 'SERVICE_TOKEN'),
+    ),
+    PdfText::class => Pdftotext::class,
+    Archives::class => ZipArchives::class,
 
     // events: recorded in the outbox table in the change's transaction, with the trace and the
     // request's correlation id; handled once per event (Deduplication)

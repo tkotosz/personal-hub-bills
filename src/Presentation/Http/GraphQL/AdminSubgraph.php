@@ -4,15 +4,60 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
-use App\Application\ListNotes\Data\NotesQuery;
-use App\Application\ListNotes\ListNotes;
-use App\Application\WriteNote\Data\NewNote;
-use App\Application\WriteNote\WriteNote;
-use App\Domain\InvalidText;
-use App\Domain\Note;
-use DateTimeImmutable;
-use DateTimeZone;
-use PersonalHub\Sdk\GraphQL\Connection;
+use App\Application\AddManualBill\AddManualBill;
+use App\Application\AddManualBill\Data\ManualBill;
+use App\Application\ArchiveProperty\ArchiveProperty;
+use App\Application\AssignBill\AssignBill;
+use App\Application\AssignBill\Data\Assignment;
+use App\Application\ChangeRecurringAmount\ChangeRecurringAmount;
+use App\Application\ChangeRecurringAmount\Data\AmountChange;
+use App\Application\CorrectBill\CorrectBill;
+use App\Application\CorrectBill\Data\Correction;
+use App\Application\CreateProperty\CreateProperty;
+use App\Application\CreateProperty\Data\NewProperty;
+use App\Application\CreateStatement\CreateStatement;
+use App\Application\CreateStatement\Data\NewStatement;
+use App\Application\DefineRecurringBill\Data\NewRecurringBill;
+use App\Application\DefineRecurringBill\DefineRecurringBill;
+use App\Application\DeleteBill\DeleteBill;
+use App\Application\DeleteStatement\DeleteStatement;
+use App\Application\EndRecurringBill\Data\RecurringEnd;
+use App\Application\EndRecurringBill\EndRecurringBill;
+use App\Application\ImportBills\Data\Imported;
+use App\Application\ImportBills\Data\ImportRun;
+use App\Application\ImportBills\ImportBills;
+use App\Application\ListBills\Data\BillsQuery;
+use App\Application\ListBills\ListBills;
+use App\Application\ListProperties\Data\PropertiesQuery;
+use App\Application\ListProperties\ListProperties;
+use App\Application\ListStatements\Data\StatementsQuery;
+use App\Application\ListStatements\ListStatements;
+use App\Application\MarkStatementPaid\MarkStatementPaid;
+use App\Application\MarkStatementSent\Data\Sending;
+use App\Application\MarkStatementSent\Data\Sent;
+use App\Application\MarkStatementSent\MarkStatementSent;
+use App\Application\ReparseBills\Data\Reparse;
+use App\Application\ReparseBills\Data\Reparsed;
+use App\Application\ReparseBills\ReparseBills;
+use App\Application\Shared\ById;
+use App\Application\Shared\RecurringView;
+use App\Application\ShareStatement\ShareStatement;
+use App\Application\ShowBill\ShowBill;
+use App\Application\ShowProperty\ShowProperty;
+use App\Application\ShowStatement\ShowStatement;
+use App\Application\UpdateProperty\Data\PropertyChange;
+use App\Application\UpdateProperty\UpdateProperty;
+use App\Application\UpdateStatement\Data\StatementChange;
+use App\Application\UpdateStatement\UpdateStatement;
+use App\Application\Views\BillView;
+use App\Application\Views\PropertyView;
+use App\Application\Views\StatementView;
+use App\Application\VoidStatement\VoidStatement;
+use App\Domain\InvalidInput;
+use App\Domain\NotAllowed;
+use App\Domain\NotFound;
+use Closure;
+use GraphQL\Error\UserError;
 use RuntimeException;
 use Tkotosz\GraphQLFederation\Subgraph;
 use Turnout\Pipeline\BrokenPipe;
@@ -21,9 +66,9 @@ use Turnout\Pipelines;
 use function Safe\file_get_contents;
 
 /**
- * The admin GraphQL subgraph (`schema/admin.graphql`, a Federation v2 subgraph): each field that
- * needs one resolved by running a use case. Expected problems come back as `userErrors`; a store
- * that is down (a `BrokenPipe`) is a GraphQL error, as the conventions say.
+ * The admin GraphQL subgraph (`schema/admin.graphql`, a Federation v2 subgraph): each field
+ * resolved by running a use case. Expected problems come back as `userErrors`; a store or a
+ * service that is down (a `BrokenPipe`) is a GraphQL error, as the conventions say.
  */
 final class AdminSubgraph
 {
@@ -38,74 +83,457 @@ final class AdminSubgraph
         return $this->subgraph ??= new Subgraph(
             sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
             resolvers: [
-                'Query.billsNotes' => fn (mixed $root, array $args): array => $this->notes($args),
-                'Mutation.createBillsNote' => fn (mixed $root, array $args): array => $this->createNote($args),
+                'Query.properties' => fn (mixed $r, array $a): array => $this->properties($a),
+                'Query.property' => fn (mixed $r, array $a): ?array => $this->property(self::id($a)),
+                'Query.bills' => fn (mixed $r, array $a): array => $this->bills($a),
+                'Query.bill' => fn (mixed $r, array $a): ?array => $this->bill(self::id($a)),
+                'Query.statements' => fn (mixed $r, array $a): array => $this->statements($a),
+                'Query.statement' => fn (mixed $r, array $a): ?array => $this->statement(self::id($a)),
+                'Mutation.createProperty' => fn (mixed $r, array $a): array => $this->createProperty($a),
+                'Mutation.updateProperty' => fn (mixed $r, array $a): array => $this->updateProperty($a),
+                'Mutation.archiveProperty' => fn (mixed $r, array $a): array => self::payload(
+                    $this->pipelines->run(ArchiveProperty::class, new ById(self::id($a))),
+                    'property',
+                    Shapes::property(...),
+                ),
+                'Mutation.importBills' => fn (): array => $this->importBills(),
+                'Mutation.assignBill' => fn (mixed $r, array $a): array => $this->assignBill($a),
+                'Mutation.correctBill' => fn (mixed $r, array $a): array => $this->correctBill($a),
+                'Mutation.reparseBills' => fn (mixed $r, array $a): array => $this->reparseBills($a),
+                'Mutation.addManualBill' => fn (mixed $r, array $a): array => $this->addManualBill($a),
+                'Mutation.deleteBill' => fn (mixed $r, array $a): array => self::payload(
+                    $this->pipelines->run(DeleteBill::class, new ById(self::id($a))),
+                    'bill',
+                    Shapes::bill(...),
+                ),
+                'Mutation.defineRecurringBill' => fn (mixed $r, array $a): array => $this->defineRecurring($a),
+                'Mutation.changeRecurringAmount' => fn (mixed $r, array $a): array => $this->changeAmount($a),
+                'Mutation.endRecurringBill' => fn (mixed $r, array $a): array => $this->endRecurring($a),
+                'Mutation.createStatement' => fn (mixed $r, array $a): array => $this->createStatement($a),
+                'Mutation.updateStatement' => fn (mixed $r, array $a): array => $this->updateStatement($a),
+                'Mutation.deleteStatement' => fn (mixed $r, array $a): array => self::payload(
+                    $this->pipelines->run(DeleteStatement::class, new ById(self::id($a))),
+                    'statement',
+                    Shapes::statement(...),
+                ),
+                'Mutation.markStatementSent' => fn (mixed $r, array $a): array => $this->markSent($a),
+                'Mutation.markStatementPaid' => fn (mixed $r, array $a): array => self::payload(
+                    $this->pipelines->run(MarkStatementPaid::class, new ById(self::id($a))),
+                    'statement',
+                    Shapes::statement(...),
+                ),
+                'Mutation.voidStatement' => fn (mixed $r, array $a): array => self::payload(
+                    $this->pipelines->run(VoidStatement::class, new ById(self::id($a))),
+                    'statement',
+                    Shapes::statement(...),
+                ),
+                'Mutation.shareStatement' => fn (mixed $r, array $a): array => self::payload(
+                    $this->pipelines->run(ShareStatement::class, new ById(self::id($a))),
+                    'statement',
+                    Shapes::statement(...),
+                ),
+            ],
+            references: [
+                'Property' => fn (array $key): ?array => $this->property(self::id($key)),
+                'Bill' => fn (array $key): ?array => $this->bill(self::id($key)),
+                'Statement' => fn (array $key): ?array => $this->statement(self::id($key)),
             ],
         );
     }
 
     /**
      * @param array<string, mixed> $args
-     * @return array<string, mixed>
+     * @return list<array<string, mixed>>
      */
-    private function notes(array $args): array
+    private function properties(array $args): array
     {
-        $first = Connection::first(is_int($args['first'] ?? null) ? $args['first'] : null);
-        $after = Connection::decodeCursor(is_string($args['after'] ?? null) ? $args['after'] : null);
-        $page = $this->pipelines->run(ListNotes::class, new NotesQuery(max(1, min(100, $first)), $after));
-        if ($page instanceof BrokenPipe) {
-            throw new RuntimeException('The notes could not be read', 0, $page->exception);
+        $list = $this->pipelines->run(
+            ListProperties::class,
+            new PropertiesQuery(Arguments::bool($args, 'archivedToo') ?? false),
+        );
+        if ($list instanceof BrokenPipe) {
+            throw new RuntimeException('The properties could not be read', 0, $list->exception);
         }
-        $last = $page->notes === [] ? null : $page->notes[array_key_last($page->notes)];
 
-        return [
-            'nodes' => array_map(self::note(...), $page->notes),
-            'pageInfo' => [
-                'hasNextPage' => $page->hasNextPage,
-                'endCursor' => $last === null ? null : Connection::encodeCursor($last->id),
-            ],
-            'totalCount' => $page->totalCount,
-        ];
+        return array_map(Shapes::property(...), $list->properties);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function property(string $id): ?array
+    {
+        return self::found($this->pipelines->run(ShowProperty::class, new ById($id)), Shapes::property(...));
+    }
+
+    /** @return array<string, mixed>|null */
+    private function bill(string $id): ?array
+    {
+        return self::found($this->pipelines->run(ShowBill::class, new ById($id)), Shapes::bill(...));
+    }
+
+    /** @return array<string, mixed>|null */
+    private function statement(string $id): ?array
+    {
+        return self::found($this->pipelines->run(ShowStatement::class, new ById($id)), Shapes::statement(...));
     }
 
     /**
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    private function createNote(array $args): array
+    private function bills(array $args): array
     {
-        $input = is_array($args['input'] ?? null) ? $args['input'] : [];
-        $text = is_string($input['text'] ?? null) ? $input['text'] : '';
-        $note = $this->pipelines->run(WriteNote::class, new NewNote($text));
+        [$first, $offset] = Arguments::paging($args);
+        $filter = Arguments::input($args, 'filter');
+        $page = $this->pipelines->run(ListBills::class, new BillsQuery(
+            $first,
+            $offset,
+            Arguments::string($filter, 'propertyId'),
+            Arguments::string($filter, 'state'),
+            Arguments::string($filter, 'type'),
+            Arguments::string($filter, 'provider'),
+            Arguments::string($filter, 'periodFrom'),
+            Arguments::string($filter, 'periodTo'),
+            Arguments::bool($filter, 'inStatement'),
+        ));
 
         return match (true) {
-            $note instanceof Note => ['note' => self::note($note), 'userErrors' => []],
-            $note instanceof InvalidText => ['note' => null, 'userErrors' => [[
-                'path' => ['input', 'text'],
-                'code' => 'INVALID_TEXT',
-                'message' => 'A note is 1 to 500 characters, not only spaces.',
-            ]]],
-            $note instanceof BrokenPipe => throw new RuntimeException(
-                'The note could not be saved',
+            $page instanceof InvalidInput => throw new UserError($page->message),
+            $page instanceof BrokenPipe => throw new RuntimeException('The bills could not be read', 0, $page->exception),
+            default => Shapes::page(array_map(Shapes::bill(...), $page->bills), $page->hasNextPage, $page->totalCount, $offset),
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function statements(array $args): array
+    {
+        [$first, $offset] = Arguments::paging($args);
+        $filter = Arguments::input($args, 'filter');
+        $page = $this->pipelines->run(ListStatements::class, new StatementsQuery(
+            $first,
+            $offset,
+            Arguments::string($filter, 'propertyId'),
+            Arguments::string($filter, 'status'),
+        ));
+
+        return match (true) {
+            $page instanceof InvalidInput => throw new UserError($page->message),
+            $page instanceof BrokenPipe => throw new RuntimeException(
+                'The statements could not be read',
                 0,
-                $note->exception,
+                $page->exception,
+            ),
+            default => Shapes::page(
+                array_map(Shapes::statement(...), $page->statements),
+                $page->hasNextPage,
+                $page->totalCount,
+                $offset,
             ),
         };
     }
 
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function createProperty(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::payload($this->pipelines->run(CreateProperty::class, new NewProperty(
+            Arguments::string($input, 'name') ?? '',
+            Arguments::address(Arguments::input($input, 'address')),
+        )), 'property', Shapes::property(...));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function updateProperty(array $args): array
+    {
+        $input = Arguments::input($args);
+        $address = Arguments::input($input, 'address');
+
+        return self::payload($this->pipelines->run(UpdateProperty::class, new PropertyChange(
+            self::id($args),
+            Arguments::string($input, 'name'),
+            $address === [] ? null : Arguments::address($address),
+        )), 'property', Shapes::property(...));
+    }
+
     /** @return array<string, mixed> */
-    private static function note(Note $note): array
+    private function importBills(): array
+    {
+        $imported = $this->pipelines->run(ImportBills::class, new ImportRun());
+        if ($imported instanceof BrokenPipe) {
+            throw new RuntimeException('The drop folder could not be imported', 0, $imported->exception);
+        }
+
+        return self::imported($imported);
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function assignBill(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::payload($this->pipelines->run(AssignBill::class, new Assignment(
+            Arguments::string($input, 'billId') ?? '',
+            Arguments::string($input, 'propertyId') ?? '',
+        )), 'bill', Shapes::bill(...));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function correctBill(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::payload($this->pipelines->run(CorrectBill::class, new Correction(
+            self::id($args),
+            Arguments::string($input, 'provider'),
+            Arguments::string($input, 'type'),
+            Arguments::string($input, 'number'),
+            Arguments::string($input, 'issuedOn'),
+            Arguments::string($input, 'periodFrom'),
+            Arguments::string($input, 'periodTo'),
+            Arguments::string($input, 'dueOn'),
+            Arguments::string($input, 'kind'),
+            Arguments::int($input, 'total'),
+            Arguments::int($input, 'amountToPay'),
+            Arguments::int($input, 'balance'),
+            Arguments::string($input, 'currency'),
+        )), 'bill', Shapes::bill(...));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function reparseBills(array $args): array
+    {
+        $result = $this->pipelines->run(ReparseBills::class, new Reparse(Arguments::string($args, 'id')));
+
+        return match (true) {
+            $result instanceof BrokenPipe => throw new RuntimeException('The bills could not be read', 0, $result->exception),
+            $result instanceof Reparsed => ['bills' => array_map(Shapes::bill(...), $result->bills), 'userErrors' => []],
+            default => ['bills' => [], 'userErrors' => Shapes::userErrors($result)],
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function addManualBill(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::payload($this->pipelines->run(AddManualBill::class, new ManualBill(
+            Arguments::string($input, 'propertyId') ?? '',
+            Arguments::string($input, 'type') ?? '',
+            Arguments::string($input, 'periodFrom') ?? '',
+            Arguments::string($input, 'periodTo') ?? '',
+            Arguments::int($input, 'amount') ?? 0,
+            Arguments::string($input, 'label'),
+            Arguments::string($input, 'documentFileId'),
+            Arguments::string($input, 'currency') ?? 'HUF',
+        )), 'bill', Shapes::bill(...));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function defineRecurring(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::recurringPayload($this->pipelines->run(DefineRecurringBill::class, new NewRecurringBill(
+            Arguments::string($input, 'propertyId') ?? '',
+            Arguments::string($input, 'label') ?? '',
+            Arguments::string($input, 'type') ?? '',
+            Arguments::int($input, 'amount') ?? 0,
+            Arguments::string($input, 'firstMonth') ?? '',
+            Arguments::string($input, 'lastMonth'),
+            Arguments::string($input, 'currency') ?? 'HUF',
+        )));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function changeAmount(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::recurringPayload($this->pipelines->run(ChangeRecurringAmount::class, new AmountChange(
+            Arguments::string($input, 'recurringBillId') ?? '',
+            Arguments::string($input, 'fromMonth') ?? '',
+            Arguments::int($input, 'amount') ?? 0,
+        )));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function endRecurring(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::recurringPayload($this->pipelines->run(EndRecurringBill::class, new RecurringEnd(
+            Arguments::string($input, 'recurringBillId') ?? '',
+            Arguments::string($input, 'lastMonth') ?? '',
+        )));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function createStatement(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::payload($this->pipelines->run(CreateStatement::class, new NewStatement(
+            Arguments::string($input, 'propertyId') ?? '',
+            Arguments::string($input, 'month') ?? '',
+            Arguments::statementBills($input) ?? [],
+            Arguments::statementLines($input) ?? [],
+            Arguments::string($input, 'message'),
+        )), 'statement', Shapes::statement(...));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function updateStatement(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return self::payload($this->pipelines->run(UpdateStatement::class, new StatementChange(
+            self::id($args),
+            Arguments::statementBills($input),
+            Arguments::statementLines($input),
+            Arguments::string($input, 'message'),
+        )), 'statement', Shapes::statement(...));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function markSent(array $args): array
+    {
+        $input = Arguments::input($args);
+        $sent = $this->pipelines->run(MarkStatementSent::class, new Sending(
+            self::id($args),
+            Arguments::int($input, 'approvedTotal') ?? 0,
+            Arguments::string($input, 'message'),
+        ));
+
+        return match (true) {
+            $sent instanceof BrokenPipe => throw new RuntimeException(
+                'The statement could not be saved',
+                0,
+                $sent->exception,
+            ),
+            $sent instanceof Sent => [
+                'statement' => Shapes::statement($sent->statement),
+                'shareProblem' => $sent->shareProblem,
+                'userErrors' => [],
+            ],
+            default => ['statement' => null, 'shareProblem' => null, 'userErrors' => Shapes::userErrors($sent)],
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private static function imported(Imported $imported): array
     {
         return [
-            'id' => $note->id,
-            'text' => $note->text->asString(),
-            'createdAt' => self::time($note->createdAt),
-            'acknowledgedAt' => $note->acknowledgedAt === null ? null : self::time($note->acknowledgedAt),
+            'bills' => array_map(Shapes::bill(...), $imported->bills),
+            'duplicates' => $imported->duplicates,
+            'userErrors' => [],
         ];
     }
 
-    private static function time(DateTimeImmutable $time): string
+    /** @return array<string, mixed> */
+    private static function recurringPayload(RecurringView|NotFound|InvalidInput|BrokenPipe $result): array
     {
-        return $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
+        return match (true) {
+            $result instanceof BrokenPipe => throw new RuntimeException(
+                'The recurring bill could not be saved',
+                0,
+                $result->exception,
+            ),
+            $result instanceof RecurringView => [
+                'recurringBill' => Shapes::recurring($result->recurring),
+                'bills' => array_map(Shapes::bill(...), $result->made),
+                'removedBillIds' => $result->removed,
+                'userErrors' => [],
+            ],
+            default => [
+                'recurringBill' => null,
+                'bills' => [],
+                'removedBillIds' => [],
+                'userErrors' => Shapes::userErrors($result),
+            ],
+        };
+    }
+
+    /**
+     * A mutation's payload: the thing it changed under its key, or the user errors; a use case
+     * that broke is a GraphQL error.
+     *
+     * @template T of PropertyView|BillView|StatementView
+     * @param T|InvalidInput|NotFound|NotAllowed|BrokenPipe $result
+     * @param Closure(T): array<string, mixed> $shape
+     * @return array<string, mixed>
+     */
+    private static function payload(mixed $result, string $key, Closure $shape): array
+    {
+        if ($result instanceof BrokenPipe) {
+            throw new RuntimeException("The $key could not be saved", 0, $result->exception);
+        }
+        if ($result instanceof InvalidInput || $result instanceof NotFound || $result instanceof NotAllowed) {
+            return [$key => null, 'userErrors' => Shapes::userErrors($result)];
+        }
+
+        return [$key => $shape($result), 'userErrors' => []];
+    }
+
+    /**
+     * A single thing's answer: its shape, or null when there is none; a use case that broke is a
+     * GraphQL error.
+     *
+     * @template T of PropertyView|BillView|StatementView
+     * @param T|NotFound|BrokenPipe $result
+     * @param Closure(T): array<string, mixed> $shape
+     * @return array<string, mixed>|null
+     */
+    private static function found(mixed $result, Closure $shape): ?array
+    {
+        if ($result instanceof BrokenPipe) {
+            throw new RuntimeException('It could not be read', 0, $result->exception);
+        }
+
+        return $result instanceof NotFound ? null : $shape($result);
+    }
+
+    /** @param array<array-key, mixed> $args */
+    private static function id(array $args): string
+    {
+        return is_string($args['id'] ?? null) ? $args['id'] : '';
     }
 }

@@ -1,19 +1,211 @@
-extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@shareable"])
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable"])
 
 "Point in time, UTC, ISO 8601 with milliseconds."
 scalar DateTime
 
-"A note: the example of a service made from the bills (replace it with the service's own data)."
-type BillsNote {
+"""
+A property of the owner's (a home, a flat): its bills are filed under it, its statements say what
+was charged on to a tenant. Bills find their property by its place-of-use identifiers (learned from
+its bills) or by its address, never by the billing address or an account number.
+"""
+type Property @key(fields: "id") {
   id: ID!
-  text: String!
+  name: String!
+  address: PropertyAddress!
+  "An archived property keeps its bills and statements and gets no new bills by matching."
+  archived: Boolean!
+  archivedAt: DateTime
   createdAt: DateTime!
-  "When the service's own event consumer handled the note's bills.note.created event; null until then."
-  acknowledgedAt: DateTime
+  "The place-of-use identifiers learned from its bills."
+  identifiers: [PropertyIdentifier!]!
+  recurringBills: [RecurringBill!]!
 }
 
-type BillsNoteConnection {
-  nodes: [BillsNote!]!
+type PropertyAddress {
+  postcode: String!
+  city: String!
+  street: String!
+  number: String!
+  "For a flat: floor and door, as written (\"2/5\", \"2. em. 5.\")."
+  floorDoor: String
+  "The whole address in one line."
+  text: String!
+}
+
+type PropertyIdentifier {
+  value: String!
+  kind: BillNumberKind!
+  "Known for another property too: no longer used to match bills."
+  ambiguous: Boolean!
+}
+
+"What a bill is for."
+enum BillType { ELECTRICITY GAS WATER HEATING COMMON_COST RENT MORTGAGE OTHER }
+
+"A regular bill, one of several partial bills, or a settlement squaring up a longer period."
+enum BillKind { REGULAR PARTIAL SETTLEMENT }
+
+"UNASSIGNED: no property found for it. UNREADABLE: its property is known, its fields are not read. PARSED: complete."
+enum BillState { UNASSIGNED UNREADABLE PARSED }
+
+"How a bill came in: a document imported from the drop folder, entered by hand, or made by a recurring bill."
+enum BillOrigin { IMPORTED MANUAL RECURRING }
+
+"What a number on a bill is. Only PLACE_OF_USE and METER (meter or POD number) identify a property."
+enum BillNumberKind { PLACE_OF_USE METER CONTRACT_ACCOUNT CUSTOMER PAYER }
+
+"Which amount of a bill a statement charges: the amount to pay, or the total (for an account shared between properties)."
+enum BillCharge { AMOUNT_TO_PAY TOTAL }
+
+enum StatementStatus { DRAFT SENT PAID VOID }
+
+"""
+A bill: one document from a provider, a bill entered by hand, or a month of a recurring bill.
+Days are YYYY-MM-DD; amounts are whole units of its currency.
+"""
+type Bill @key(fields: "id") {
+  id: ID!
+  origin: BillOrigin!
+  state: BillState!
+  "Why it is not parsed."
+  reason: String
+  propertyId: ID
+  propertyName: String
+  provider: String
+  type: BillType
+  "The bill's own number."
+  number: String
+  issuedOn: String
+  "The usage period, first and last day included. Statements go by it."
+  periodFrom: String
+  periodTo: String
+  dueOn: String
+  kind: BillKind
+  "The bill's gross value."
+  total: Int
+  "What is to be paid: lower than the total when an earlier credit was used up."
+  amountToPay: Int
+  "The account's balance when the bill was issued, when the bill prints it."
+  balance: Int
+  currency: String!
+  "A manual or recurring bill's label."
+  label: String
+  "The numbers found on it, with their kinds."
+  numbers: [BillNumber!]!
+  "The place-of-use address printed on it."
+  placeAddress: String
+  "Its PDF (or a manual bill's photo) in files; the admin app opens /ids/<fileId>."
+  document: BillDocument
+  "The parser that read it, with its version."
+  parser: String
+  "The fields corrected by hand (a later reading keeps them)."
+  corrected: [String!]!
+  recurringBillId: ID
+  recurringMonth: String
+  "The active statement it is in."
+  statement: BillStatementRef
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type BillNumber {
+  kind: BillNumberKind!
+  value: String!
+}
+
+type BillDocument {
+  fileId: String!
+  path: String!
+  name: String!
+  sha256: String!
+  mediaType: String
+}
+
+type BillStatementRef {
+  id: ID!
+  month: String!
+  status: StatementStatus!
+}
+
+type BillConnection {
+  nodes: [Bill!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"A fixed monthly charge of a property (common cost, rent, a mortgage installment): each month makes its bill."
+type RecurringBill {
+  id: ID!
+  propertyId: ID!
+  label: String!
+  type: BillType!
+  "The amounts over time, each from a month on."
+  amounts: [RecurringAmount!]!
+  "The first month (YYYY-MM) it makes a bill for."
+  firstMonth: String!
+  "The last one, or null while it goes on."
+  lastMonth: String
+  currency: String!
+  createdAt: DateTime!
+}
+
+type RecurringAmount {
+  fromMonth: String!
+  amount: Int!
+}
+
+"What was charged on to a tenant for one month: DRAFT until sent; SENT, then PAID, or VOID (its bills free again)."
+type Statement @key(fields: "id") {
+  id: ID!
+  propertyId: ID!
+  propertyName: String
+  "The month it is for (YYYY-MM)."
+  month: String!
+  status: StatementStatus!
+  bills: [StatementBill!]!
+  "One-off lines (a repair shared with the tenant)."
+  lines: [StatementLine!]!
+  "The charged amounts added up by type, in the order the bills come."
+  subtotals: [StatementSubtotal!]!
+  "The total the service computes: the charged amounts and the lines. Null when it cannot be added up."
+  total: Int
+  currency: String!
+  "The message as it was sent."
+  message: String
+  createdAt: DateTime!
+  sentAt: DateTime
+  paidAt: DateTime
+  voidedAt: DateTime
+  "The link to the ZIP of its bills' documents."
+  share: StatementShare
+}
+
+type StatementBill {
+  bill: Bill!
+  charge: BillCharge!
+  "The amount charged (null when the bill does not have it)."
+  amount: Int
+}
+
+type StatementLine {
+  label: String!
+  amount: Int!
+}
+
+type StatementSubtotal {
+  type: BillType!
+  amount: Int!
+}
+
+type StatementShare {
+  url: String!
+  fileId: String!
+  path: String!
+  expiresAt: DateTime
+}
+
+type StatementConnection {
+  nodes: [Statement!]!
   pageInfo: PageInfo!
   totalCount: Int!
 }
@@ -29,22 +221,208 @@ type UserError @shareable {
   message: String!
 }
 
-type BillsNotePayload {
-  note: BillsNote
-  userErrors: [UserError!]!
+"""
+Which bills: each filter given narrows the list. periodFrom/periodTo (YYYY-MM-DD): the usage
+period overlaps them. inStatement: in an active statement (true) or in none (false).
+"""
+input BillFilter {
+  propertyId: ID
+  state: BillState
+  type: BillType
+  provider: String
+  periodFrom: String
+  periodTo: String
+  inStatement: Boolean
 }
 
-input CreateBillsNoteInput {
-  "1 to 500 characters, not only spaces."
-  text: String!
+input StatementFilter {
+  propertyId: ID
+  status: StatementStatus
 }
 
 type Query {
-  "Newest first."
-  billsNotes(first: Int = 20, after: String): BillsNoteConnection!
+  "The properties by name; archived ones only when asked."
+  properties(archivedToo: Boolean = false): [Property!]!
+  property(id: ID!): Property
+  "Bills, the latest usage period first."
+  bills(filter: BillFilter, first: Int, after: String): BillConnection!
+  bill(id: ID!): Bill
+  "Statements, the latest month first."
+  statements(filter: StatementFilter, first: Int, after: String): StatementConnection!
+  statement(id: ID!): Statement
+}
+
+input PropertyAddressInput {
+  postcode: String!
+  city: String!
+  street: String!
+  number: String!
+  floorDoor: String
+}
+
+input CreatePropertyInput {
+  name: String!
+  address: PropertyAddressInput!
+}
+
+input UpdatePropertyInput {
+  name: String
+  address: PropertyAddressInput
+}
+
+input AssignBillInput {
+  billId: ID!
+  propertyId: ID!
+}
+
+"The fields to correct; each one given replaces the bill's and is marked corrected."
+input CorrectBillInput {
+  provider: String
+  type: BillType
+  number: String
+  issuedOn: String
+  periodFrom: String
+  periodTo: String
+  dueOn: String
+  kind: BillKind
+  total: Int
+  amountToPay: Int
+  balance: Int
+  currency: String
+}
+
+input AddManualBillInput {
+  propertyId: ID!
+  type: BillType!
+  periodFrom: String!
+  periodTo: String!
+  amount: Int!
+  label: String
+  "A photo as its document: a file in the bills folder of files, outside bills/import/."
+  documentFileId: String
+  currency: String = "HUF"
+}
+
+input DefineRecurringBillInput {
+  propertyId: ID!
+  label: String!
+  type: BillType!
+  amount: Int!
+  firstMonth: String!
+  lastMonth: String
+  currency: String = "HUF"
+}
+
+input ChangeRecurringAmountInput {
+  recurringBillId: ID!
+  fromMonth: String!
+  amount: Int!
+}
+
+input EndRecurringBillInput {
+  recurringBillId: ID!
+  lastMonth: String!
+}
+
+input StatementBillInput {
+  billId: ID!
+  "AMOUNT_TO_PAY by default."
+  charge: BillCharge
+}
+
+input StatementLineInput {
+  label: String!
+  amount: Int!
+}
+
+input CreateStatementInput {
+  propertyId: ID!
+  month: String!
+  bills: [StatementBillInput!]!
+  lines: [StatementLineInput!]
+  message: String
+}
+
+"What a draft changes to; a field left out is kept, an empty message removes it."
+input UpdateStatementInput {
+  bills: [StatementBillInput!]
+  lines: [StatementLineInput!]
+  message: String
+}
+
+input MarkStatementSentInput {
+  "The total the owner approved: refused when it is not the one the service computes."
+  approvedTotal: Int!
+  "The message as it was sent (the draft's when left out)."
+  message: String
+}
+
+type PropertyPayload {
+  property: Property
+  userErrors: [UserError!]!
+}
+
+type ImportBillsPayload {
+  "The bills recorded by this run."
+  bills: [Bill!]!
+  "Files removed from the drop folder as duplicates of a bill kept already."
+  duplicates: [String!]!
+  userErrors: [UserError!]!
+}
+
+type BillPayload {
+  bill: Bill
+  userErrors: [UserError!]!
+}
+
+type ReparseBillsPayload {
+  bills: [Bill!]!
+  userErrors: [UserError!]!
+}
+
+type RecurringBillPayload {
+  recurringBill: RecurringBill
+  "The bills it made now (its months up to the current one)."
+  bills: [Bill!]!
+  "The bills removed (made for months after its new end)."
+  removedBillIds: [ID!]!
+  userErrors: [UserError!]!
+}
+
+type StatementPayload {
+  statement: Statement
+  userErrors: [UserError!]!
+}
+
+type MarkStatementSentPayload {
+  statement: Statement
+  "Why its documents could not be shared (shareStatement tries again)."
+  shareProblem: String
+  userErrors: [UserError!]!
 }
 
 type Mutation {
-  "Writes a note and announces it (bills.note.created)."
-  createBillsNote(input: CreateBillsNoteInput!): BillsNotePayload!
+  createProperty(input: CreatePropertyInput!): PropertyPayload!
+  updateProperty(id: ID!, input: UpdatePropertyInput!): PropertyPayload!
+  archiveProperty(id: ID!): PropertyPayload!
+  "Imports the files waiting in the drop folder (bills/import/ in files) now."
+  importBills: ImportBillsPayload!
+  "Gives a bill its property: the property learns its place-of-use identifiers, the document moves, the bill is read."
+  assignBill(input: AssignBillInput!): BillPayload!
+  correctBill(id: ID!, input: CorrectBillInput!): BillPayload!
+  "Reads one bill again with the current parsers, or (no id) every UNREADABLE and UNASSIGNED one."
+  reparseBills(id: ID): ReparseBillsPayload!
+  addManualBill(input: AddManualBillInput!): BillPayload!
+  deleteBill(id: ID!): BillPayload!
+  defineRecurringBill(input: DefineRecurringBillInput!): RecurringBillPayload!
+  changeRecurringAmount(input: ChangeRecurringAmountInput!): RecurringBillPayload!
+  endRecurringBill(input: EndRecurringBillInput!): RecurringBillPayload!
+  createStatement(input: CreateStatementInput!): StatementPayload!
+  updateStatement(id: ID!, input: UpdateStatementInput!): StatementPayload!
+  deleteStatement(id: ID!): StatementPayload!
+  markStatementSent(id: ID!, input: MarkStatementSentInput!): MarkStatementSentPayload!
+  markStatementPaid(id: ID!): StatementPayload!
+  voidStatement(id: ID!): StatementPayload!
+  "Puts a ZIP of the statement's documents in files and makes a share link to it (30 days)."
+  shareStatement(id: ID!): StatementPayload!
 }
