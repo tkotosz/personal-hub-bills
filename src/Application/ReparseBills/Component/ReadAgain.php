@@ -11,6 +11,7 @@ use App\Application\Shared\ReadBill;
 use App\Application\Shared\ReadDocument;
 use App\Application\Views\Views;
 use App\Domain\Bill;
+use App\Domain\BillFields;
 use App\Domain\BillFiles;
 use App\Domain\BillQuery;
 use App\Domain\Bills;
@@ -19,6 +20,8 @@ use App\Domain\MatchedBy;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
 use App\Domain\Properties;
+use App\Domain\Statements;
+use App\Domain\StatementStatus;
 use App\Domain\Transaction;
 use Psr\Clock\ClockInterface;
 
@@ -32,6 +35,7 @@ final readonly class ReadAgain
 {
     public function __construct(
         private Bills $bills,
+        private Statements $statements,
         private Properties $properties,
         private BillFiles $files,
         private ReadDocument $document,
@@ -52,6 +56,13 @@ final readonly class ReadAgain
             }
             if ($bill->document === null) {
                 return new NotAllowed('NO_DOCUMENT', 'The bill has no document to read');
+            }
+            $statement = $this->statements->holding([$bill->id])[$bill->id] ?? null;
+            if ($statement !== null && $statement->status !== StatementStatus::Draft) {
+                return new NotAllowed(
+                    'BILL_IN_SENT_STATEMENT',
+                    "The bill was charged in the statement of {$statement->month->asString()}, sent already",
+                );
             }
             $bills = [$bill];
         } else {
@@ -75,6 +86,12 @@ final readonly class ReadAgain
         }
         $now = $this->clock->now();
         $text = $this->document->text($document->fileId);
+        if ($text === null) {
+            $gone = $bill->read(new BillFields(), ReadDocument::GONE, null, $now);
+            $this->bills->save($gone);
+
+            return $gone;
+        }
         $matched = null;
         if ($bill->propertyId === null) {
             $identified = $this->reader->identify($bill, $text);

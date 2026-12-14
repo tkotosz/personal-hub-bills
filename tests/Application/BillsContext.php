@@ -152,6 +152,14 @@ final readonly class BillsContext implements Context
         $this->last->bills[$name] = '01a27107-0000-7000-8000-0000000000aa';
     }
 
+    #[Given('the document of :bill was deleted from files by hand')]
+    public function documentDeletedByHand(string $bill): void
+    {
+        $file = $this->files->find($this->last->files[$bill] ?? '');
+        Assert::notNull($file);
+        $this->files->delete($file);
+    }
+
     #[When('the drop folder is imported')]
     public function theDropFolderIsImported(): void
     {
@@ -214,7 +222,7 @@ final readonly class BillsContext implements Context
     }
 
     #[When(
-        '/^the owner adds a (\w+) bill of "([^"]+)" for (\S+) - (\S+) of (\d+) labelled "([^"]+)" '
+        '/^the owner adds a (\w+) bill of "([^"]+)" for (\S+) - (\S+) of (\d+) labeled "([^"]+)" '
         . 'with(?: the photo "([^"]+)"|out a photo)$/',
     )]
     public function addsAManualBill(

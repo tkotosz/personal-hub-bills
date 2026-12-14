@@ -25,7 +25,12 @@ interface Bills
      */
     public function save(Bill $bill): void;
 
-    /** @throws RuntimeException */
+    /**
+     * Deletes a bill; a void statement that held it no longer does. One in an active statement is
+     * refused by the store: that throws.
+     *
+     * @throws RuntimeException
+     */
     public function delete(string $id): void;
 
     /**

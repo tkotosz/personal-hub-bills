@@ -480,6 +480,7 @@ final class AdminSubgraph
         return [
             'bills' => array_map(Shapes::bill(...), $imported->bills),
             'duplicates' => $imported->duplicates,
+            'failed' => $imported->failed,
             'userErrors' => [],
         ];
     }

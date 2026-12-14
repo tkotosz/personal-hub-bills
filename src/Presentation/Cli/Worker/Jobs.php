@@ -55,11 +55,15 @@ final readonly class Jobs
                 'message' => $result->exception->getMessage(),
                 'exception' => $result->exception,
             ]),
-            $result instanceof Imported => $result->bills === [] && $result->duplicates === []
+            $result instanceof Imported => $result->bills === [] && $result->duplicates === [] && $result->failed === []
                 ? null
                 : $this->logger->info(
                     $what,
-                    ['bills' => count($result->bills), 'duplicates' => count($result->duplicates)],
+                    [
+                        'bills' => count($result->bills),
+                        'duplicates' => count($result->duplicates),
+                        'failed' => $result->failed,
+                    ],
                 ),
             $result instanceof Made => $result->count === 0 ? null : $this->logger->info(
                 $what,

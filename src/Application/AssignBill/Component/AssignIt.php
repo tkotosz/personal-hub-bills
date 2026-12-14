@@ -11,6 +11,7 @@ use App\Application\Shared\ReadDocument;
 use App\Application\Views\BillView;
 use App\Application\Views\Views;
 use App\Domain\Bill;
+use App\Domain\BillFields;
 use App\Domain\BillFiles;
 use App\Domain\Bills;
 use App\Domain\BillState;
@@ -62,8 +63,13 @@ final readonly class AssignIt
         }
         $now = $this->clock->now();
         $assigned = $bill->assignedTo($property->id, $now);
-        if ($bill->state !== BillState::Parsed && $bill->document !== null) {
-            $assigned = $this->reader->read($assigned, $this->document->text($bill->document->fileId));
+        $text = $bill->state !== BillState::Parsed && $bill->document !== null
+            ? $this->document->text($bill->document->fileId)
+            : null;
+        if ($text !== null) {
+            $assigned = $this->reader->read($assigned, $text);
+        } elseif ($bill->state !== BillState::Parsed && $bill->document !== null) {
+            $assigned = $assigned->read(new BillFields(), ReadDocument::GONE, null, $now);
         } elseif ($bill->state !== BillState::Parsed) {
             $assigned = $assigned->corrected($assigned->fields, [], $now);
         }

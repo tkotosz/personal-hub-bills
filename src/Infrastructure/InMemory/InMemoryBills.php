@@ -8,6 +8,7 @@ use App\Domain\Bill;
 use App\Domain\BillPage;
 use App\Domain\BillQuery;
 use App\Domain\Bills;
+use App\Domain\StatementBill;
 use RuntimeException;
 
 /** The bills in memory: for the application tests. A document's hash taken is refused, as the database refuses it. */
@@ -46,6 +47,19 @@ final readonly class InMemoryBills implements Bills
     {
         if ($this->data->holding([$id]) !== []) {
             throw new RuntimeException('The bill is in a statement');
+        }
+        // a void statement lets the bill go, as the database's does
+        foreach ($this->data->statements as $statementId => $statement) {
+            if (in_array($id, $statement->billIds(), true)) {
+                $this->data->statements[$statementId] = $statement->changed(
+                    array_values(array_filter(
+                        $statement->bills,
+                        static fn (StatementBill $b): bool => $b->billId !== $id,
+                    )),
+                    $statement->lines,
+                    $statement->message,
+                );
+            }
         }
         unset($this->data->bills[$id]);
     }

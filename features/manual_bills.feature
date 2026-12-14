@@ -14,16 +14,16 @@ Feature: Manual bills
 
   Scenario: A manual bill with its photo
     Given the owner put the photo "note.jpg" into "bills/photos"
-    When the owner adds a HEATING bill of "Flat A" for 2026-10-01 - 2026-10-31 of 8000 labelled "heating share" with the photo "note.jpg"
+    When the owner adds a HEATING bill of "Flat A" for 2026-10-01 - 2026-10-31 of 8000 labeled "heating share" with the photo "note.jpg"
     Then "heating share" is a PARSED HEATING bill of "Flat A"
     And "heating share" was used from 2026-10-01 to 2026-10-31, totals 8000 and is 8000 to pay
     And its document is in the folder of "Flat A"
 
   Scenario: A photo in the drop folder is not a manual bill's
     Given the owner put the photo "note.jpg" into "bills/import"
-    When the owner adds a HEATING bill of "Flat A" for 2026-10-01 - 2026-10-31 of 8000 labelled "heating share" with the photo "note.jpg"
+    When the owner adds a HEATING bill of "Flat A" for 2026-10-01 - 2026-10-31 of 8000 labeled "heating share" with the photo "note.jpg"
     Then it is refused with DOCUMENT_IN_IMPORT
 
   Scenario: A usage period ends on or after its first day
-    When the owner adds a HEATING bill of "Flat A" for 2026-10-31 - 2026-10-01 of 8000 labelled "heating share" without a photo
+    When the owner adds a HEATING bill of "Flat A" for 2026-10-31 - 2026-10-01 of 8000 labeled "heating share" without a photo
     Then it is refused with INVALID_PERIOD

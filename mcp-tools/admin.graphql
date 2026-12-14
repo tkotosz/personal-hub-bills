@@ -54,10 +54,11 @@ query BillsGet($id: ID!)
 }
 
 mutation BillsImport
-@mcpTool(name: "bills_import", description: "Imports the files waiting in the drop folder now. To bring in bill PDFs (an email attachment): download each, files_upload_url, upload, then files_move it to bills/import/<name>.pdf; the service imports on its own when files announces it, this tool is for a retry. Every file becomes a bill: matched to its property and read (PARSED), or UNASSIGNED (bills_assign) or UNREADABLE (bills_correct). A file whose content is a bill already is removed as a duplicate.") {
+@mcpTool(name: "bills_import", description: "Imports the files waiting in the drop folder now. To bring in bill PDFs (an email attachment): download each, files_upload_url, upload, then files_move it to bills/import/<name>.pdf; the service imports on its own when files announces it, this tool is for a retry. Every file becomes a bill: matched to its property and read (PARSED), or UNASSIGNED (bills_assign) or UNREADABLE (bills_correct). A file whose content is a bill already is removed as a duplicate; `failed` names files left for the next run, with the reason.") {
   importBills {
     bills { id state reason propertyName provider type periodFrom periodTo total amountToPay document { name } }
     duplicates
+    failed
     userErrors { code message }
   }
 }
@@ -199,7 +200,7 @@ mutation BillsStatementVoid($id: ID!)
 }
 
 mutation BillsStatementShare($id: ID!)
-@mcpTool(name: "bills_statement_share", description: "Makes a new ZIP of a statement's bill documents in files (bills/statements/<property>/<month>.zip) and a share link to it for 30 days; the owner sends the link, or opens it and attaches the PDFs.") {
+@mcpTool(name: "bills_statement_share", description: "Makes a new ZIP of a statement's bill documents in files (bills/statements/<property>/<month>.zip) and a public share link to it for 30 days (anyone with the link can download it); the owner sends the link, or opens it and attaches the PDFs.", confirm: "always") {
   shareStatement(id: $id) {
     statement { id month status share { url expiresAt } }
     userErrors { code message }

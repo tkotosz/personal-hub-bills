@@ -23,6 +23,7 @@ use App\Domain\Properties;
 use App\Domain\StoredFile;
 use App\Domain\Transaction;
 use Psr\Clock\ClockInterface;
+use RuntimeException;
 
 /**
  * Each file waiting in the drop folder imported (bills-plan.md, section 4):
@@ -36,7 +37,8 @@ use Psr\Clock\ClockInterface;
  *
  * Every file gets a record, so nothing is left in a folder unseen. The bill is recorded before
  * its file moves (by its file id, which a move keeps), so a run that stops between the two
- * finishes the move the next time. files or the stores being down throws: the next run goes on.
+ * finishes the move the next time. A file that fails (gone meanwhile, files or the database down
+ * for a moment) is left for the next run and named in the answer; the others go on.
  */
 final readonly class ImportWaiting
 {
@@ -58,23 +60,43 @@ final readonly class ImportWaiting
     {
         $imported = [];
         $duplicates = [];
+        $failed = [];
         foreach ($this->files->waiting() as $file) {
-            $bytes = $this->files->bytes($file->id);
-            $sha256 = hash('sha256', $bytes);
-            $known = $this->bills->withHash($sha256);
-            if ($known !== null && $known->document?->fileId === $file->id) {
-                $imported[] = $this->file($known, $file);
+            try {
+                $bill = $this->import($file);
+            } catch (RuntimeException $exception) {
+                $failed[] = "$file->path: {$exception->getMessage()}";
                 continue;
             }
-            if ($known !== null) {
-                $this->files->delete($file);
+            if ($bill === null) {
                 $duplicates[] = $file->path;
-                continue;
+            } else {
+                $imported[] = $bill;
             }
-            $imported[] = $this->file($this->record($file, $sha256, $bytes), $file);
         }
 
-        return new Imported($this->views->bills($imported), $duplicates);
+        return new Imported($this->views->bills($imported), $duplicates, $failed);
+    }
+
+    /**
+     * @return ?Bill the file's bill, or null when it was a duplicate (removed)
+     * @throws RuntimeException
+     */
+    private function import(StoredFile $file): ?Bill
+    {
+        $bytes = $this->files->bytes($file->id);
+        $sha256 = hash('sha256', $bytes);
+        $known = $this->bills->withHash($sha256);
+        if ($known !== null && $known->document?->fileId === $file->id) {
+            return $this->file($known, $file);
+        }
+        if ($known !== null) {
+            $this->files->delete($file);
+
+            return null;
+        }
+
+        return $this->file($this->record($file, $sha256, $bytes), $file);
     }
 
     private function record(StoredFile $file, string $sha256, string $bytes): Bill

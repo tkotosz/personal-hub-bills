@@ -371,6 +371,20 @@ final class StoresTest extends TestCase
 
     /** @param Closure(): Stores $adapter */
     #[DataProvider('adapters')]
+    public function testABillDeletedLeavesTheVoidStatementThatHeldIt(Closure $adapter): void
+    {
+        $stores = self::withBills($adapter());
+        $void = self::statement(self::S1, self::A, '2026-11', StatementStatus::Void, [self::BILL1, self::BILL2]);
+        $stores->statements->save($void);
+
+        $stores->bills->delete(self::BILL1);
+
+        self::assertNull($stores->bills->get(self::BILL1));
+        self::assertSame([self::BILL2], $stores->statements->get(self::S1)?->billIds());
+    }
+
+    /** @param Closure(): Stores $adapter */
+    #[DataProvider('adapters')]
     public function testWorkThatFailsLeavesNothing(Closure $adapter): void
     {
         $stores = self::withProperties($adapter());
