@@ -34,6 +34,20 @@ final readonly class InMemoryBills implements Bills
         return null;
     }
 
+    public function withNumber(string $provider, string $number): ?Bill
+    {
+        foreach ($this->data->bills as $bill) {
+            if (
+                $bill->fields->number === $number
+                && mb_strtolower($bill->fields->provider ?? '') === mb_strtolower($provider)
+            ) {
+                return $bill;
+            }
+        }
+
+        return null;
+    }
+
     public function save(Bill $bill): void
     {
         $taken = $bill->document === null ? null : $this->withHash($bill->document->sha256);

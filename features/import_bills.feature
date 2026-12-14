@@ -13,7 +13,9 @@ Feature: Importing bills from the drop folder
     only when one property is there.
   - No property: the bill is UNASSIGNED, its file goes to bills/unknown/, the owner is notified.
   - Its property known: the bill is PARSED, or UNREADABLE with the reason (the owner is notified).
-  - A document whose content is a bill already is a duplicate: removed from the drop folder.
+  - A document whose content is a bill already is a duplicate: removed from the drop folder. So is
+    a bill whose provider and number are known: the same bill as another file (the provider's
+    email and its website give different files).
   - Every file gets a record.
 
   Background:
@@ -55,6 +57,7 @@ Feature: Importing bills from the drop folder
     When the electricity bill "power-nov.pdf" arrives with:
       | place of use id | HU-E-1001                                 |
       | billed to       | 6720 Sampletown, Example utca 12. 3/1     |
+      | number          | MU-0002                                   |
     Then "power-nov.pdf" is a PARSED ELECTRICITY bill of "Flat A"
 
   Scenario: The billing address never decides the property
@@ -71,6 +74,7 @@ Feature: Importing bills from the drop folder
       | customer             | GAS-CUSTOMER-1                        |
     When the gas bill "gas-b.pdf" arrives with:
       | customer | GAS-CUSTOMER-1 |
+      | number   | MU-0002        |
     Then "gas-b.pdf" is UNASSIGNED
 
   Scenario: An identifier found on two properties is no longer used
@@ -79,6 +83,7 @@ Feature: Importing bills from the drop folder
       | place of use id      | SHARED-1                              |
     And the water bill "water-b.pdf" arrived with:
       | place of use id | SHARED-1 |
+      | number          | MU-0002  |
     And the owner assigned "water-b.pdf" to "Flat B"
     When the water bill "water-c.pdf" arrives with:
       | place of use id | SHARED-1 |
@@ -93,6 +98,7 @@ Feature: Importing bills from the drop folder
     When the water bill "water-b.pdf" arrives with:
       | place of use address | 6720 Sampletown, Example utca 12. 3/1 |
       | place of use id      | VIZ-7001                              |
+      | number               | MU-0002                               |
     Then "water-b.pdf" is a PARSED WATER bill of "Flat A"
 
   Scenario: An archived property gets no new bills by matching
@@ -123,6 +129,17 @@ Feature: Importing bills from the drop folder
     Given the water bill "water.pdf" arrived with:
       | place of use address | 6720 Sampletown, Example utca 12. 2/5 |
     When the same document arrives again as "water (copy).pdf"
+    Then there is 1 bill
+    And the drop folder is empty
+
+  Scenario: The same bill as another file is one bill
+    Given the electricity bill "power.pdf" arrived with:
+      | place of use address | 6720 Sampletown, Example utca 12. 2/5 |
+      | number               | MU-7001                               |
+    When the electricity bill "power (website).pdf" arrives with:
+      | place of use address | 6720 Sampletown, Example utca 12. 2/5 |
+      | number               | MU-7001                               |
+      | billed to            | 6720 Sampletown, Example utca 12. 2/5 |
     Then there is 1 bill
     And the drop folder is empty
 
