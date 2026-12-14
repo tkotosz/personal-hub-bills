@@ -100,6 +100,10 @@ final readonly class Shapes
             ],
             'createdAt' => self::time($bill->createdAt),
             'updatedAt' => self::time($bill->updatedAt),
+            'handledOutside' => $bill->handledOutside === null ? null : [
+                'note' => $bill->handledOutside->note,
+                'at' => self::time($bill->handledOutside->at),
+            ],
         ];
     }
 

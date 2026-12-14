@@ -36,7 +36,43 @@ final readonly class Bill
         public array $corrected,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public ?HandledOutside $handledOutside = null,
     ) {
+    }
+
+    /** Marked as passed on outside the hub: no statement takes it. */
+    public function handledOutside(HandledOutside $handled): self
+    {
+        return $this->copy($handled, $handled->at);
+    }
+
+    /** Back among the bills to pass on. */
+    public function backInTheHub(DateTimeImmutable $at): self
+    {
+        return $this->copy(null, $at);
+    }
+
+    private function copy(?HandledOutside $handled, DateTimeImmutable $at): self
+    {
+        return new self(
+            $this->id,
+            $this->origin,
+            $this->state,
+            $this->propertyId,
+            $this->fields,
+            $this->numbers,
+            $this->placeAddress,
+            $this->document,
+            $this->reason,
+            $this->parser,
+            $this->label,
+            $this->recurringId,
+            $this->recurringMonth,
+            $this->corrected,
+            $this->createdAt,
+            $at,
+            $handled,
+        );
     }
 
     /** The amount a statement charges of it, or null when the bill does not have it. */
@@ -77,6 +113,7 @@ final readonly class Bill
             $this->corrected,
             $this->createdAt,
             $this->updatedAt,
+            $this->handledOutside,
         );
     }
 
@@ -162,6 +199,7 @@ final readonly class Bill
             $corrected ?? $this->corrected,
             $this->createdAt,
             $updatedAt ?? $this->updatedAt,
+            $this->handledOutside,
         );
     }
 }

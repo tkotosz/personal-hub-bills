@@ -16,11 +16,14 @@ use App\Application\ImportBills\Data\ImportRun;
 use App\Application\ImportBills\ImportBills;
 use App\Application\ListBills\Data\BillsQuery;
 use App\Application\ListBills\ListBills;
+use App\Application\MarkHandledOutside\Data\HandledOutsideMarking;
+use App\Application\MarkHandledOutside\MarkHandledOutside;
 use App\Application\ReparseBills\Data\Reparse;
 use App\Application\ReparseBills\Data\Reparsed;
 use App\Application\ReparseBills\ReparseBills;
 use App\Application\Shared\ById;
 use App\Application\ShowBill\ShowBill;
+use App\Application\UnmarkHandledOutside\UnmarkHandledOutside;
 use App\Application\Views\BillList;
 use App\Application\Views\BillView;
 use App\Domain\Bill;
@@ -254,6 +257,24 @@ final readonly class BillsContext implements Context
     {
         $this->last->billName = $bill;
         $this->last->value = $this->pipelines->run(DeleteBill::class, new ById($this->last->bill($bill)));
+    }
+
+    #[Given('/^the owner marked (.+) as handled outside the hub: "([^"]+)"$/')]
+    #[When('/^the owner marks (.+) as handled outside the hub: "([^"]+)"$/')]
+    public function marksHandledOutside(string $names, string $note): void
+    {
+        preg_match_all('/"([^"]+)"/', $names, $quoted);
+        $this->last->value = $this->pipelines->run(MarkHandledOutside::class, new HandledOutsideMarking(
+            array_map($this->last->bill(...), $quoted[1]),
+            $note,
+        ));
+    }
+
+    #[When('the owner unmarks :bill')]
+    public function unmarks(string $bill): void
+    {
+        $this->last->value = $this->pipelines->run(UnmarkHandledOutside::class, new ById($this->last->bill($bill)));
+        Assert::isInstanceOf($this->last->value, BillView::class);
     }
 
     #[When('the owner lists the bills of :property in no statement')]

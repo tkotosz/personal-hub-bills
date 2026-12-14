@@ -104,8 +104,15 @@ type Bill @key(fields: "id") {
   recurringMonth: String
   "The active statement it is in."
   statement: BillStatementRef
+  "Passed on (or settled) outside the hub, before it kept statements: no statement takes it."
+  handledOutside: BillHandledOutside
   createdAt: DateTime!
   updatedAt: DateTime!
+}
+
+type BillHandledOutside {
+  note: String!
+  at: DateTime!
 }
 
 type BillNumber {
@@ -223,7 +230,8 @@ type UserError @shareable {
 
 """
 Which bills: each filter given narrows the list. periodFrom/periodTo (YYYY-MM-DD): the usage
-period overlaps them. inStatement: in an active statement (true) or in none (false).
+period overlaps them. inStatement: in an active statement (true), or waiting to be passed on
+(false: in none, and not handled outside the hub).
 """
 input BillFilter {
   propertyId: ID
@@ -330,6 +338,12 @@ input EndRecurringBillInput {
   lastMonth: String!
 }
 
+input MarkBillsHandledOutsideInput {
+  billIds: [ID!]!
+  "Why: how they were passed on or settled (\"passed on before the hub, in the saved messages\")."
+  note: String!
+}
+
 input StatementBillInput {
   billId: ID!
   "AMOUNT_TO_PAY by default."
@@ -383,6 +397,11 @@ type BillPayload {
   userErrors: [UserError!]!
 }
 
+type MarkBillsHandledOutsidePayload {
+  bills: [Bill!]!
+  userErrors: [UserError!]!
+}
+
 type ReparseBillsPayload {
   bills: [Bill!]!
   userErrors: [UserError!]!
@@ -424,6 +443,10 @@ type Mutation {
   reparseBills(id: ID): ReparseBillsPayload!
   addManualBill(input: AddManualBillInput!): BillPayload!
   deleteBill(id: ID!): BillPayload!
+  "Marks bills as passed on outside the hub (all or none): no statement takes them, and they no longer wait to be passed on."
+  markBillsHandledOutside(input: MarkBillsHandledOutsideInput!): MarkBillsHandledOutsidePayload!
+  "Takes the mark off a bill marked by mistake."
+  unmarkBillHandledOutside(id: ID!): BillPayload!
   defineRecurringBill(input: DefineRecurringBillInput!): RecurringBillPayload!
   changeRecurringAmount(input: ChangeRecurringAmountInput!): RecurringBillPayload!
   endRecurringBill(input: EndRecurringBillInput!): RecurringBillPayload!
