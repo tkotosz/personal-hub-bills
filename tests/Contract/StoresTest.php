@@ -334,6 +334,7 @@ final class StoresTest extends TestCase
         self::assertSame([self::BILL2], $ids(new BillQuery(personal: true)));
         self::assertSame([self::BILL1], $ids(new BillQuery(personal: false)));
         self::assertSame([], $ids(new BillQuery(propertyId: self::A, personal: true)));
+        self::assertSame([self::BILL1], $ids(new BillQuery(inStatement: false)));
     }
 
     /** @param Closure(): Stores $adapter */

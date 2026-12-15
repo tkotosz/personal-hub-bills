@@ -148,9 +148,19 @@ final readonly class Bill
         };
     }
 
-    /** @return list<FoundNumber> the numbers that identify the owner's own bills: customer, contract, payer */
+    /**
+     * The numbers that identify the owner's own bills (customer, contract, payer): none for a bill
+     * that has a place of use (a place-of-use number or address on it), whose account other bills
+     * of that place may share.
+     *
+     * @return list<FoundNumber>
+     */
     public function ownerNumbers(): array
     {
+        if ($this->placeNumbers() !== [] || trim($this->placeAddress ?? '') !== '') {
+            return [];
+        }
+
         return array_values(
             array_filter($this->numbers, static fn (FoundNumber $n): bool => !$n->kind->identifiesPlace()),
         );

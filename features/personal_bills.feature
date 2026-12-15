@@ -59,13 +59,23 @@ Feature: The owner's own bills
     When the owner forgets the personal number "C-999"
     Then it is refused with NOT_FOUND
 
-  Scenario: A bill of a property is moved to the owner's own
+  Scenario: A bill with a place of use moved to the owner's own teaches no numbers
     Given the electricity bill "power-nov.pdf" arrived with:
       | place of use address | 6720 Sampletown, Example u. 12. 2. em. 5. |
+      | customer             | C-77                                      |
     And "power-nov.pdf" is a PARSED ELECTRICITY bill of "Flat A"
     When the owner keeps "power-nov.pdf" as personal
     Then "power-nov.pdf" is a PARSED ELECTRICITY bill kept personal
     And its document is in the folder of personal bills
+    And the owner's own bills do not know the number "C-77"
+
+  Scenario: A personal bill does not wait to be passed on to a tenant
+    Given "Flat A" has these bills:
+      | name      | type  | period                  | total | to pay |
+      | water oct | WATER | 2026-10-01 - 2026-10-31 | 3000  | 3000   |
+    And the owner added a personal PHONE bill for 2026-10-01 - 2026-10-31 of 5000 labeled "phone oct"
+    When the owner lists the bills in no statement
+    Then the bills listed are "water oct"
 
   Scenario: A premium paid by transfer is entered by hand as the owner's own
     When the owner adds a personal INSURANCE bill for 2026-11-05 - 2027-11-04 of 36000 labeled "car insurance"

@@ -7,7 +7,8 @@ namespace App\Domain;
 /**
  * What the bills of a span of months add up to, grouped (bills-own-costs-plan.md, section 7). A
  * bill counts in the month its usage period starts (a yearly premium in its first month), with its
- * total (or, when it has none, its amount to pay), in its own currency. Only `PARSED` bills count:
+ * total (or, when it has none, its amount to pay), in its own currency. Rent is no cost (it is
+ * what a tenant owes the owner) and is left out. Only `PARSED` bills count:
  * the others starting in the span are counted apart (`notCounted`), to be corrected; the bills
  * waiting for their place (`unassigned`, anywhere: their months are not read yet) too.
  */
@@ -50,6 +51,9 @@ final readonly class Costs
         foreach ($bills as $bill) {
             $start = $bill->fields->period?->from->month();
             if ($start === null || $start->isBefore($from) || $to->isBefore($start)) {
+                continue;
+            }
+            if ($bill->fields->type?->isCost() === false) {
                 continue;
             }
             $amount = $bill->fields->total ?? $bill->fields->amountToPay;

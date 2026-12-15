@@ -310,6 +310,12 @@ final readonly class BillsContext implements Context
         Assert::isInstanceOf($this->last->value, BillView::class);
     }
 
+    #[When('the owner lists the bills in no statement')]
+    public function listsAllTheBillsInNoStatement(): void
+    {
+        $this->last->value = $this->pipelines->run(ListBills::class, new BillsQuery(100, 0, inStatement: false));
+    }
+
     #[When('the owner lists the bills of :property in no statement')]
     public function listsTheBillsInNoStatement(string $property): void
     {

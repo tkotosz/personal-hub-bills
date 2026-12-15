@@ -36,7 +36,7 @@ mutation BillsForgetIdentifier($propertyId: ID!, $value: String!)
 }
 
 query BillsList($propertyId: ID, $personal: Boolean, $state: BillState, $type: BillType, $provider: String, $periodFrom: String, $periodTo: String, $inStatement: Boolean, $first: Int = 50, $after: String)
-@mcpTool(name: "bills_list", description: "The owner's bills, the latest usage period first: by property, personal (true: the owner's own bills, with no property: phone, internet, premiums, subscriptions), state (UNASSIGNED: no place found; UNREADABLE: fields not read; PARSED), type, provider, usage period overlapping periodFrom..periodTo (YYYY-MM-DD), and inStatement (true: in an active statement; false: waiting to be passed on, i.e. in none and not handled outside the hub). Amounts are whole units of the bill's currency. Before preparing a statement, check that nothing is UNASSIGNED or UNREADABLE. Page with `after` = the previous page's endCursor.") {
+@mcpTool(name: "bills_list", description: "The owner's bills, the latest usage period first: by property, personal (true: the owner's own bills, with no property: phone, internet, premiums, subscriptions), state (UNASSIGNED: no place found; UNREADABLE: fields not read; PARSED), type, provider, usage period overlapping periodFrom..periodTo (YYYY-MM-DD), and inStatement (true: in an active statement; false: waiting to be passed on, i.e. in none, not handled outside the hub and not the owner's own). Amounts are whole units of the bill's currency. Before preparing a statement, check that nothing is UNASSIGNED or UNREADABLE. Page with `after` = the previous page's endCursor.") {
   bills(filter: { propertyId: $propertyId, personal: $personal, state: $state, type: $type, provider: $provider, periodFrom: $periodFrom, periodTo: $periodTo, inStatement: $inStatement }, first: $first, after: $after) {
     nodes {
       id state reason origin propertyId propertyName personal provider type label number kind
@@ -156,7 +156,7 @@ mutation BillsRecurringEnd($recurringBillId: ID!, $lastMonth: String!)
 }
 
 query BillsCosts($from: String!, $to: String!, $groupBy: CostGrouping = MONTH)
-@mcpTool(name: "bills_costs", description: "What the owner's bills add up to over the months from..to (YYYY-MM, both included), grouped by MONTH, TYPE, PROPERTY (the owner's own bills as one group, key `personal`) or PROVIDER. A bill counts in the month its usage period starts (a yearly premium in its first month), with its total, in its own currency: totals are per currency, never converted. Only PARSED bills count: notCounted says how many others start in those months (to fix with bills_correct), unassigned how many bills anywhere still wait for their place (bills_list with state UNASSIGNED; place them with bills_assign). Bills of rented-out properties are counted even when they were charged on to a tenant.") {
+@mcpTool(name: "bills_costs", description: "What the owner's bills add up to over the months from..to (YYYY-MM, both included), grouped by MONTH, TYPE, PROPERTY (the owner's own bills as one group, key `personal`) or PROVIDER. A bill counts in the month its usage period starts (a yearly premium in its first month), with its total, in its own currency: totals are per currency, never converted. Only PARSED bills count: notCounted says how many others start in those months (to fix with bills_correct), unassigned how many bills anywhere still wait for their place (bills_list with state UNASSIGNED; place them with bills_assign). Bills of rented-out properties are counted even when they were charged on to a tenant; RENT is left out (here it is what a tenant owes the owner).") {
   costs(from: $from, to: $to, groupBy: $groupBy) {
     from to groupBy
     groups { key label totals { currency amount } }
@@ -166,7 +166,7 @@ query BillsCosts($from: String!, $to: String!, $groupBy: CostGrouping = MONTH)
 }
 
 query BillsRecurring($month: String)
-@mcpTool(name: "bills_recurring", description: "The fixed charges (recurring bills) running in a month (YYYY-MM; the current one by default), of the properties and the owner's own: each with its amount then and that amount per month (a yearly one's twelfth), and what they all come to per month, per currency.") {
+@mcpTool(name: "bills_recurring", description: "The fixed charges (recurring bills) running in a month (YYYY-MM; the current one by default), of the properties and the owner's own: each with its amount then and that amount per month (a yearly one's twelfth), and what they all come to per month, per currency. RENT (what a tenant owes) is left out.") {
   recurringCosts(month: $month) {
     month
     costs {

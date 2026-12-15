@@ -105,7 +105,7 @@ final readonly class PostgresBills implements Bills
             $where[] = $query->personal ? 'personal' : 'NOT personal';
         }
         if ($query->inStatement !== null) {
-            $where[] = ($query->inStatement ? '' : 'handled_outside_at IS NULL AND NOT ')
+            $where[] = ($query->inStatement ? '' : 'handled_outside_at IS NULL AND NOT personal AND NOT ')
                 . 'EXISTS (SELECT 1 FROM statement_bills s WHERE s.bill_id = bills.id AND s.active)';
         }
         $filter = $where === [] ? '' : ' WHERE ' . implode(' AND ', $where);

@@ -5,6 +5,7 @@ Feature: What the bills cost
   Rules:
   - A bill counts in the month its usage period starts (a yearly premium in its first month), with
     its total, in its own currency; amounts in different currencies are never added together.
+  - Rent is no cost: here it is what a tenant owes the owner, so it is left out.
   - Only PARSED bills count; the bills still waiting for their place are counted apart.
   - A recurring bill runs from its first month to its last; per month, a quarterly one counts a
     third and a yearly one a twelfth of its amount (rounded).
@@ -53,6 +54,13 @@ Feature: What the bills cost
       | 2026-11 | 90  | 44100 |
     And the costs come to 90 EUR and 44100 HUF
 
+  Scenario: Rent, what a tenant owes the owner, is no cost
+    Given "Flat A" has these bills:
+      | name     | type | period                  | total  | to pay |
+      | rent oct | RENT | 2026-10-01 - 2026-10-31 | 100000 | 100000 |
+    When the owner adds up the costs of 2026-10 to 2026-11 by MONTH
+    Then the costs come to 59100 HUF
+
   Scenario: Bills waiting for their place are counted apart
     Given the electricity bill "line.pdf" arrived with:
       | customer | C-9 |
@@ -70,6 +78,7 @@ Feature: What the bills cost
     And the owner defined the personal quarterly recurring SUBSCRIPTION "storage" of 3000 from 2026-12
     And the owner defined the personal monthly recurring PHONE "old plan" of 4000 from 2026-01
     And the owner ends "old plan" with 2026-11
+    And the owner defined the recurring RENT "rent" of "Flat A" of 100000 from 2026-01
     When the owner looks at the fixed charges of 2026-12
     Then the fixed charges are:
       | label          | amount | per month |

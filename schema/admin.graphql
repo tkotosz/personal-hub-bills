@@ -246,7 +246,8 @@ type UserError @shareable {
 """
 Which bills: each filter given narrows the list. periodFrom/periodTo (YYYY-MM-DD): the usage
 period overlaps them. inStatement: in an active statement (true), or waiting to be passed on
-(false: in none, and not handled outside the hub). personal: the owner's own (true), or not.
+(false: in none, not handled outside the hub, not the owner's own). personal: the owner's own
+(true), or not.
 """
 input BillFilter {
   propertyId: ID
@@ -274,9 +275,9 @@ type Query {
   "Statements, the latest month first."
   statements(filter: StatementFilter, first: Int, after: String): StatementConnection!
   statement(id: ID!): Statement
-  "What the PARSED bills whose usage period starts in the months from..to (YYYY-MM, both included) add up to, grouped; never converted between currencies."
+  "What the PARSED bills whose usage period starts in the months from..to (YYYY-MM, both included) add up to, grouped; never converted between currencies. RENT is left out: here it is what a tenant owes the owner."
   costs(from: String!, to: String!, groupBy: CostGrouping = MONTH): Costs!
-  "The recurring bills running in a month (YYYY-MM; the current one by default) and what they come to per month."
+  "The recurring bills running in a month (YYYY-MM; the current one by default) and what they come to per month; RENT (a tenant's) left out."
   recurringCosts(month: String): RecurringCosts!
   "The customer, contract and payer numbers learned from the owner's own bills: later bills with no place of use carrying one are kept personal."
   personalIdentifiers: [PersonalIdentifier!]!
