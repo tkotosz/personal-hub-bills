@@ -8,13 +8,14 @@ use RuntimeException;
 
 /**
  * The service's folder in the platform's files service: `bills/import/` (the drop folder),
- * `bills/unknown/`, `bills/<property id>/`, `bills/statements/<property id>/`. It can be down, as a
- * service can: that throws.
+ * `bills/unknown/`, `bills/personal/` (the owner's own bills), `bills/<property id>/`,
+ * `bills/statements/<property id>/`. It can be down, as a service can: that throws.
  */
 interface BillFiles
 {
     public const string IMPORT = 'bills/import';
     public const string UNKNOWN = 'bills/unknown';
+    public const string PERSONAL = 'bills/personal';
 
     /**
      * The files waiting in the drop folder (and folders below it), oldest path first.

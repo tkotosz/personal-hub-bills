@@ -12,7 +12,7 @@ use App\Domain\NotFound;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case: a bill given its property by hand. */
+/** The use case: a bill given its place by hand, a property or the owner's own. */
 final readonly class AssignBill
 {
     /** @return Pipeline<Assignment, BillView, NotFound|NotAllowed|BrokenPipe> */

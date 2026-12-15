@@ -28,8 +28,9 @@ use Psr\Clock\ClockInterface;
 
 /**
  * The manual bill checked and kept, `PARSED` from the start: its amount is both its total and its
- * amount to pay. Its photo, when given, moves to the property's folder; one that is another
- * bill's document already, or that waits in the drop folder (it would be imported), is refused.
+ * amount to pay. With no property it is the owner's own. Its photo, when given, moves to its
+ * place's folder; one that is another bill's document already, or that waits in the drop folder
+ * (it would be imported), is refused.
  */
 final readonly class AddIt
 {
@@ -47,9 +48,12 @@ final readonly class AddIt
 
     public function __invoke(ManualBill $manual): BillView|NotFound|InvalidInput|NotAllowed
     {
-        $property = $this->properties->get($manual->propertyId);
-        if ($property === null) {
-            return NotFound::property($manual->propertyId);
+        $property = null;
+        if ($manual->propertyId !== null) {
+            $property = $this->properties->get($manual->propertyId);
+            if ($property === null) {
+                return NotFound::property($manual->propertyId);
+            }
         }
         $type = Input::type($manual->type, ['input', 'type']);
         $period = Input::period($manual->periodFrom, $manual->periodTo, ['input']);
@@ -87,7 +91,7 @@ final readonly class AddIt
             $this->ids->next(),
             BillOrigin::Manual,
             BillState::Parsed,
-            $property->id,
+            $property?->id,
             new BillFields(
                 type: $type instanceof BillType ? $type : null,
                 period: $period instanceof Period ? $period : null,
@@ -106,13 +110,15 @@ final readonly class AddIt
             [],
             $now,
             $now,
+            null,
+            $property === null,
         );
         $this->transaction->run(function () use ($bill): void {
             $this->bills->save($bill);
             $this->announce->bill($bill, 'added');
         });
-        if ($file !== null && $bill->document !== null && !str_starts_with($file->path, "bills/$property->id/")) {
-            $moved = $this->files->moveTo($file, "bills/$property->id");
+        if ($file !== null && $bill->document !== null && !str_starts_with($file->path, $bill->folder() . '/')) {
+            $moved = $this->files->moveTo($file, $bill->folder());
             $bill = $bill->withDocument($bill->document->movedTo($moved->path), $now);
             $this->bills->save($bill);
         }

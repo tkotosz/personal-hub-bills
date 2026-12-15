@@ -29,7 +29,7 @@ final readonly class BillRows
     public const string COLUMNS = 'id, origin, state, property_id, provider, type, number, issued_on, period_from, '
         . 'period_to, due_on, kind, total, amount_to_pay, balance, currency, numbers, place_address, document_file_id, '
         . 'document_path, document_sha256, document_media_type, reason, parser, label, recurring_id, recurring_month, '
-        . 'corrected, created_at, updated_at, handled_outside_note, handled_outside_at';
+        . 'corrected, created_at, updated_at, handled_outside_note, handled_outside_at, personal';
 
     /** The columns as selected: dates as `YYYY-MM-DD`, times as text, JSON as text. */
     public static function select(): string
@@ -88,6 +88,7 @@ final readonly class BillRows
             Database::written($bill->updatedAt),
             $bill->handledOutside?->note,
             Database::written($bill->handledOutside?->at),
+            $bill->personal ? 'true' : 'false',
         ];
     }
 
@@ -140,6 +141,7 @@ final readonly class BillRows
             Database::time($row['created_at'] ?? null) ?? throw new RuntimeException('A stored bill has no time'),
             Database::time($row['updated_at'] ?? null) ?? throw new RuntimeException('A stored bill has no time'),
             self::handledOutside($row),
+            Database::bool($row, 'personal'),
         );
     }
 

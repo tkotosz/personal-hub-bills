@@ -8,6 +8,7 @@ use App\Domain\Bills;
 use App\Domain\Events;
 use App\Domain\Ids;
 use App\Domain\PdfText;
+use App\Domain\PersonalIdentifiers;
 use App\Domain\Properties;
 use App\Domain\RecurringBills;
 use App\Domain\Shares;
@@ -19,6 +20,7 @@ use App\Infrastructure\Pdf\Pdftotext;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\OutboxEvents;
 use App\Infrastructure\Postgres\PostgresBills;
+use App\Infrastructure\Postgres\PostgresPersonalIdentifiers;
 use App\Infrastructure\Postgres\PostgresProperties;
 use App\Infrastructure\Postgres\PostgresRecurringBills;
 use App\Infrastructure\Postgres\PostgresStatements;
@@ -73,6 +75,7 @@ return [
     // properties, bills, recurring bills and statements in PostgreSQL; their events in the outbox,
     // in the same transaction
     Properties::class => PostgresProperties::class,
+    PersonalIdentifiers::class => PostgresPersonalIdentifiers::class,
     Bills::class => PostgresBills::class,
     RecurringBills::class => PostgresRecurringBills::class,
     Statements::class => PostgresStatements::class,

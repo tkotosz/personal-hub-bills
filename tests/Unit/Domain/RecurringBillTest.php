@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Domain;
 
 use App\Domain\BillType;
+use App\Domain\Frequency;
 use App\Domain\Month;
 use App\Domain\RecurringAmount;
 use App\Domain\RecurringBill;
@@ -27,6 +28,32 @@ final class RecurringBillTest extends TestCase
             self::months($recurring->endingWith(self::month('2026-11'))->monthsUntil(self::month('2027-01'))),
         );
         self::assertSame([], self::months($recurring->monthsUntil(self::month('2026-10'))));
+    }
+
+    public function testAQuarterlyOrYearlyOneFallsInItsMonthsAndCoversThem(): void
+    {
+        $quarterly = self::recurring('2026-11', null, Frequency::Quarterly);
+
+        self::assertSame(
+            ['2026-11', '2027-02', '2027-05'],
+            self::months($quarterly->monthsUntil(self::month('2027-07'))),
+        );
+        self::assertTrue($quarterly->fallsIn(self::month('2027-02')));
+        self::assertFalse($quarterly->fallsIn(self::month('2027-03')));
+        self::assertSame('2027-02-01 – 2027-04-30', $quarterly->periodOf(self::month('2027-02'))->asString());
+
+        $yearly = self::recurring('2026-02', '2027-12', Frequency::Yearly);
+        self::assertSame(['2026-02', '2027-02'], self::months($yearly->monthsUntil(self::month('2030-01'))));
+        self::assertSame('2026-02-01 – 2027-01-31', $yearly->periodOf(self::month('2026-02'))->asString());
+        self::assertTrue($yearly->runsIn(self::month('2027-12')));
+        self::assertFalse($yearly->runsIn(self::month('2028-01')));
+        self::assertFalse($yearly->runsIn(self::month('2026-01')));
+    }
+
+    public function testWithoutAPropertyItIsTheOwnersOwn(): void
+    {
+        self::assertFalse(self::recurring('2026-01', null)->isPersonal());
+        self::assertTrue(self::recurring('2026-01', null, Frequency::Monthly, null)->isPersonal());
     }
 
     public function testAnAmountAppliesFromItsMonthOn(): void
@@ -80,11 +107,15 @@ final class RecurringBillTest extends TestCase
         return array_map(static fn (Month $m): string => $m->asString(), $months);
     }
 
-    private static function recurring(string $first, ?string $last): RecurringBill
-    {
+    private static function recurring(
+        string $first,
+        ?string $last,
+        Frequency $frequency = Frequency::Monthly,
+        ?string $propertyId = 'p1',
+    ): RecurringBill {
         return new RecurringBill(
             'r1',
-            'p1',
+            $propertyId,
             'rent',
             BillType::Rent,
             [new RecurringAmount(self::month($first), 100)],
@@ -92,6 +123,7 @@ final class RecurringBillTest extends TestCase
             $last === null ? null : self::month($last),
             'HUF',
             new DateTimeImmutable('2026-12-14'),
+            $frequency,
         );
     }
 }

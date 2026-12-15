@@ -28,7 +28,8 @@ use Psr\Clock\ClockInterface;
 /**
  * Bills read again with the current parsers (a new parser, a fixed one): one bill, or every
  * `UNREADABLE` and `UNASSIGNED` one. Fields corrected by hand are kept. An unassigned bill is
- * matched again too, and moved to its property's folder when it now has one. Bills without a
+ * matched again too, and moved to its place's folder (a property's, or the owner's own) when it
+ * now has one. Bills without a
  * document (manual, recurring) have nothing to read.
  */
 final readonly class ReadAgain
@@ -93,34 +94,36 @@ final readonly class ReadAgain
             return $gone;
         }
         $matched = null;
-        if ($bill->propertyId === null) {
+        if (!$bill->isPlaced()) {
             $identified = $this->reader->identify($bill, $text);
             $matched = $identified->match;
             $bill = $identified->bill;
             if ($matched->propertyId !== null) {
                 $bill = $bill->assignedTo($matched->propertyId, $now);
+            } elseif ($matched->personal) {
+                $bill = $bill->keptPersonal($now);
             }
         }
-        $read = $bill->propertyId === null ? $bill : $this->reader->read($bill, $text);
+        $read = $bill->isPlaced() ? $this->reader->read($bill, $text) : $bill;
         $this->transaction->run(function () use ($read, $matched, $now): void {
             $this->bills->save($read);
             if ($matched?->by === MatchedBy::Address && $read->propertyId !== null) {
                 $this->properties->learn($read->propertyId, $read->placeNumbers(), $now);
             }
-            if ($matched?->propertyId !== null) {
+            if ($matched?->found() === true) {
                 $this->announce->bill($read, 'assigned');
             } else {
                 $this->announce->document($read);
             }
         });
-        if ($matched?->propertyId === null) {
+        if ($matched?->found() !== true) {
             return $read;
         }
         $file = $this->files->find($document->fileId);
         if ($file === null) {
             return $read;
         }
-        $moved = $this->files->moveTo($file, "bills/$read->propertyId");
+        $moved = $this->files->moveTo($file, $read->folder());
         $filed = $read->withDocument($document->movedTo($moved->path), $now);
         $this->bills->save($filed);
 

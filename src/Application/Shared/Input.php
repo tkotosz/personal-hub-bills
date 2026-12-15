@@ -9,6 +9,7 @@ use App\Domain\BillState;
 use App\Domain\BillType;
 use App\Domain\Charge;
 use App\Domain\Day;
+use App\Domain\Frequency;
 use App\Domain\InvalidInput;
 use App\Domain\Month;
 use App\Domain\Period;
@@ -49,6 +50,12 @@ final readonly class Input
     public static function type(string $text, array $path): BillType|InvalidInput
     {
         return BillType::tryFrom($text) ?? new InvalidInput('INVALID_TYPE', $path, "Not a bill type: $text");
+    }
+
+    /** @param list<string> $path */
+    public static function frequency(string $text, array $path): Frequency|InvalidInput
+    {
+        return Frequency::tryFrom($text) ?? new InvalidInput('INVALID_FREQUENCY', $path, "Not a frequency: $text");
     }
 
     /** @param list<string> $path */

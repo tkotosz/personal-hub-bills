@@ -25,11 +25,15 @@ use App\Application\EndRecurringBill\Data\RecurringEnd;
 use App\Application\EndRecurringBill\EndRecurringBill;
 use App\Application\ForgetIdentifier\Data\IdentifierToForget;
 use App\Application\ForgetIdentifier\ForgetIdentifier;
+use App\Application\ForgetPersonalIdentifier\Data\PersonalIdentifierToForget;
+use App\Application\ForgetPersonalIdentifier\ForgetPersonalIdentifier;
 use App\Application\ImportBills\Data\Imported;
 use App\Application\ImportBills\Data\ImportRun;
 use App\Application\ImportBills\ImportBills;
 use App\Application\ListBills\Data\BillsQuery;
 use App\Application\ListBills\ListBills;
+use App\Application\ListPersonalIdentifiers\Data\PersonalIdentifiersQuery;
+use App\Application\ListPersonalIdentifiers\ListPersonalIdentifiers;
 use App\Application\ListProperties\Data\PropertiesQuery;
 use App\Application\ListProperties\ListProperties;
 use App\Application\ListStatements\Data\StatementsQuery;
@@ -48,7 +52,11 @@ use App\Application\Shared\ById;
 use App\Application\Shared\RecurringView;
 use App\Application\ShareStatement\ShareStatement;
 use App\Application\ShowBill\ShowBill;
+use App\Application\ShowCosts\Data\CostsQuery;
+use App\Application\ShowCosts\ShowCosts;
 use App\Application\ShowProperty\ShowProperty;
+use App\Application\ShowRecurringCosts\Data\RecurringCostsQuery;
+use App\Application\ShowRecurringCosts\ShowRecurringCosts;
 use App\Application\ShowStatement\ShowStatement;
 use App\Application\UnmarkHandledOutside\UnmarkHandledOutside;
 use App\Application\UpdateProperty\Data\PropertyChange;
@@ -56,6 +64,7 @@ use App\Application\UpdateProperty\UpdateProperty;
 use App\Application\UpdateStatement\Data\StatementChange;
 use App\Application\UpdateStatement\UpdateStatement;
 use App\Application\Views\BillView;
+use App\Application\Views\PersonalIdentifierList;
 use App\Application\Views\PropertyView;
 use App\Application\Views\StatementView;
 use App\Application\VoidStatement\VoidStatement;
@@ -95,6 +104,9 @@ final class AdminSubgraph
                 'Query.bill' => fn (mixed $r, array $a): ?array => $this->bill(self::id($a)),
                 'Query.statements' => fn (mixed $r, array $a): array => $this->statements($a),
                 'Query.statement' => fn (mixed $r, array $a): ?array => $this->statement(self::id($a)),
+                'Query.costs' => fn (mixed $r, array $a): array => $this->costs($a),
+                'Query.recurringCosts' => fn (mixed $r, array $a): array => $this->recurringCosts($a),
+                'Query.personalIdentifiers' => fn (): array => $this->personalIdentifiers(),
                 'Mutation.createProperty' => fn (mixed $r, array $a): array => $this->createProperty($a),
                 'Mutation.updateProperty' => fn (mixed $r, array $a): array => $this->updateProperty($a),
                 'Mutation.archiveProperty' => fn (mixed $r, array $a): array => self::payload(
@@ -103,6 +115,7 @@ final class AdminSubgraph
                     Shapes::property(...),
                 ),
                 'Mutation.forgetIdentifier' => fn (mixed $r, array $a): array => $this->forgetIdentifier($a),
+                'Mutation.forgetPersonalIdentifier' => fn (mixed $r, array $a): array => $this->forgetPersonal($a),
                 'Mutation.importBills' => fn (): array => $this->importBills(),
                 'Mutation.assignBill' => fn (mixed $r, array $a): array => $this->assignBill($a),
                 'Mutation.correctBill' => fn (mixed $r, array $a): array => $this->correctBill($a),
@@ -207,6 +220,7 @@ final class AdminSubgraph
             Arguments::string($filter, 'periodFrom'),
             Arguments::string($filter, 'periodTo'),
             Arguments::bool($filter, 'inStatement'),
+            Arguments::bool($filter, 'personal'),
         ));
 
         return match (true) {
@@ -300,6 +314,87 @@ final class AdminSubgraph
         )), 'property', Shapes::property(...));
     }
 
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function forgetPersonal(array $args): array
+    {
+        $result = $this->pipelines->run(
+            ForgetPersonalIdentifier::class,
+            new PersonalIdentifierToForget(Arguments::string($args, 'value') ?? ''),
+        );
+
+        return match (true) {
+            $result instanceof BrokenPipe => throw new RuntimeException(
+                'The number could not be forgotten',
+                0,
+                $result->exception,
+            ),
+            $result instanceof PersonalIdentifierList => [
+                'identifiers' => array_map(Shapes::personalIdentifier(...), $result->identifiers),
+                'userErrors' => [],
+            ],
+            default => ['identifiers' => [], 'userErrors' => Shapes::userErrors($result)],
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function costs(array $args): array
+    {
+        $costs = $this->pipelines->run(ShowCosts::class, new CostsQuery(
+            Arguments::string($args, 'from') ?? '',
+            Arguments::string($args, 'to') ?? '',
+            Arguments::string($args, 'groupBy') ?? 'MONTH',
+        ));
+
+        return match (true) {
+            $costs instanceof InvalidInput => throw new UserError($costs->message),
+            $costs instanceof BrokenPipe => throw new RuntimeException(
+                'The costs could not be read',
+                0,
+                $costs->exception,
+            ),
+            default => Shapes::costs($costs),
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function recurringCosts(array $args): array
+    {
+        $costs = $this->pipelines->run(
+            ShowRecurringCosts::class,
+            new RecurringCostsQuery(Arguments::string($args, 'month')),
+        );
+
+        return match (true) {
+            $costs instanceof InvalidInput => throw new UserError($costs->message),
+            $costs instanceof BrokenPipe => throw new RuntimeException(
+                'The recurring costs could not be read',
+                0,
+                $costs->exception,
+            ),
+            default => Shapes::recurringCosts($costs),
+        };
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function personalIdentifiers(): array
+    {
+        $list = $this->pipelines->run(ListPersonalIdentifiers::class, new PersonalIdentifiersQuery());
+        if ($list instanceof BrokenPipe) {
+            throw new RuntimeException('The personal identifiers could not be read', 0, $list->exception);
+        }
+
+        return array_map(Shapes::personalIdentifier(...), $list->identifiers);
+    }
+
     /** @return array<string, mixed> */
     private function importBills(): array
     {
@@ -318,10 +413,14 @@ final class AdminSubgraph
     private function assignBill(array $args): array
     {
         $input = Arguments::input($args);
+        $place = self::place($input);
+        if ($place instanceof InvalidInput) {
+            return ['bill' => null, 'userErrors' => Shapes::userErrors($place)];
+        }
 
         return self::payload($this->pipelines->run(AssignBill::class, new Assignment(
             Arguments::string($input, 'billId') ?? '',
-            Arguments::string($input, 'propertyId') ?? '',
+            $place,
         )), 'bill', Shapes::bill(...));
     }
 
@@ -379,9 +478,13 @@ final class AdminSubgraph
     private function addManualBill(array $args): array
     {
         $input = Arguments::input($args);
+        $place = self::place($input);
+        if ($place instanceof InvalidInput) {
+            return ['bill' => null, 'userErrors' => Shapes::userErrors($place)];
+        }
 
         return self::payload($this->pipelines->run(AddManualBill::class, new ManualBill(
-            Arguments::string($input, 'propertyId') ?? '',
+            $place,
             Arguments::string($input, 'type') ?? '',
             Arguments::string($input, 'periodFrom') ?? '',
             Arguments::string($input, 'periodTo') ?? '',
@@ -423,15 +526,20 @@ final class AdminSubgraph
     private function defineRecurring(array $args): array
     {
         $input = Arguments::input($args);
+        $place = self::place($input);
+        if ($place instanceof InvalidInput) {
+            return self::recurringPayload($place);
+        }
 
         return self::recurringPayload($this->pipelines->run(DefineRecurringBill::class, new NewRecurringBill(
-            Arguments::string($input, 'propertyId') ?? '',
+            $place,
             Arguments::string($input, 'label') ?? '',
             Arguments::string($input, 'type') ?? '',
             Arguments::int($input, 'amount') ?? 0,
             Arguments::string($input, 'firstMonth') ?? '',
             Arguments::string($input, 'lastMonth'),
             Arguments::string($input, 'currency') ?? 'HUF',
+            Arguments::string($input, 'frequency') ?? 'MONTHLY',
         )));
     }
 
@@ -597,6 +705,26 @@ final class AdminSubgraph
         }
 
         return $result instanceof NotFound ? null : $shape($result);
+    }
+
+    /**
+     * Where a bill goes: a property (its id), or the owner's own (null, `personal: true`); exactly one.
+     *
+     * @param array<string, mixed> $input
+     */
+    private static function place(array $input): string|InvalidInput|null
+    {
+        $propertyId = Arguments::string($input, 'propertyId');
+        $personal = Arguments::bool($input, 'personal') ?? false;
+        if ($personal === ($propertyId !== null)) {
+            return new InvalidInput(
+                'INVALID_PLACE',
+                ['input', 'propertyId'],
+                'Give a property (propertyId) or personal: true, exactly one.',
+            );
+        }
+
+        return $propertyId;
     }
 
     /** @param array<array-key, mixed> $args */

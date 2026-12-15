@@ -16,11 +16,13 @@ use App\Domain\Charge;
 use App\Domain\Day;
 use App\Domain\Document;
 use App\Domain\FoundNumber;
+use App\Domain\Frequency;
 use App\Domain\HandledOutside;
 use App\Domain\KnownIdentifier;
 use App\Domain\Month;
 use App\Domain\NumberKind;
 use App\Domain\Period;
+use App\Domain\PersonalIdentifier;
 use App\Domain\Property;
 use App\Domain\PropertyName;
 use App\Domain\RecurringAmount;
@@ -34,6 +36,7 @@ use App\Domain\StatementStatus;
 use App\Infrastructure\InMemory\InMemoryBills;
 use App\Infrastructure\InMemory\InMemoryData;
 use App\Infrastructure\InMemory\InMemoryEvents;
+use App\Infrastructure\InMemory\InMemoryPersonalIdentifiers;
 use App\Infrastructure\InMemory\InMemoryProperties;
 use App\Infrastructure\InMemory\InMemoryRecurringBills;
 use App\Infrastructure\InMemory\InMemoryStatements;
@@ -41,6 +44,7 @@ use App\Infrastructure\InMemory\InMemoryTransaction;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\Database;
 use App\Infrastructure\Postgres\PostgresBills;
+use App\Infrastructure\Postgres\PostgresPersonalIdentifiers;
 use App\Infrastructure\Postgres\PostgresProperties;
 use App\Infrastructure\Postgres\PostgresRecurringBills;
 use App\Infrastructure\Postgres\PostgresStatements;
@@ -85,6 +89,7 @@ final class StoresTest extends TestCase
                 new InMemoryRecurringBills($data),
                 new InMemoryStatements($data),
                 new InMemoryTransaction($data, new InMemoryEvents()),
+                new InMemoryPersonalIdentifiers($data),
             );
         }];
         yield 'PostgreSQL' => [static fn (): Stores => self::postgres()];
@@ -308,6 +313,76 @@ final class StoresTest extends TestCase
         self::assertSame(['2026-10', '2026-11'], $months);
         $this->expectException(RuntimeException::class);
         $stores->recurring->made(self::RECURRING, self::month('2026-10'));
+    }
+
+    /** @param Closure(): Stores $adapter */
+    #[DataProvider('adapters')]
+    public function testAPersonalBillIsKeptAsItWasAndFoundByItsFilter(Closure $adapter): void
+    {
+        $stores = self::withProperties($adapter());
+        $at = new DateTimeImmutable('2026-12-14T10:00:00Z');
+        $personal = self::bill(self::BILL2, self::A, 'sha-2', '2026-11-01', BillType::Phone)->keptPersonal($at);
+        $stores->bills->save(self::bill(self::BILL1, self::A, 'sha-1', '2026-10-01', BillType::Water));
+        $stores->bills->save($personal);
+        $ids = static fn (BillQuery $q): array => array_map(
+            static fn (Bill $b): string => $b->id,
+            $stores->bills->find($q, 10, 0)->bills,
+        );
+
+        self::assertEquals($personal, $stores->bills->get(self::BILL2));
+        self::assertTrue($stores->bills->get(self::BILL2)?->personal);
+        self::assertSame([self::BILL2], $ids(new BillQuery(personal: true)));
+        self::assertSame([self::BILL1], $ids(new BillQuery(personal: false)));
+        self::assertSame([], $ids(new BillQuery(propertyId: self::A, personal: true)));
+        self::assertSame([self::BILL1], $ids(new BillQuery(inStatement: false)));
+    }
+
+    /** @param Closure(): Stores $adapter */
+    #[DataProvider('adapters')]
+    public function testPersonalNumbersAreLearnedOnceAndForgotten(Closure $adapter): void
+    {
+        $stores = $adapter();
+        $at = new DateTimeImmutable('2026-12-14T10:00:00Z');
+        $customer = FoundNumber::from(NumberKind::Customer, 'C-2');
+        $payer = FoundNumber::from(NumberKind::Payer, 'P-1');
+        self::assertNotNull($customer);
+        self::assertNotNull($payer);
+
+        $stores->personal->learn([$customer, $payer], $at);
+        $stores->personal->learn([$customer], $at);
+
+        self::assertEquals(
+            [new PersonalIdentifier('C-2', NumberKind::Customer), new PersonalIdentifier('P-1', NumberKind::Payer)],
+            $stores->personal->all(),
+        );
+        self::assertTrue($stores->personal->forget('C-2'));
+        self::assertFalse($stores->personal->forget('C-2'));
+        self::assertEquals([new PersonalIdentifier('P-1', NumberKind::Payer)], $stores->personal->all());
+    }
+
+    /** @param Closure(): Stores $adapter */
+    #[DataProvider('adapters')]
+    public function testARecurringBillOfTheOwnersOwnOnASchedule(Closure $adapter): void
+    {
+        $stores = self::withProperties($adapter());
+        $recurring = new RecurringBill(
+            self::RECURRING,
+            null,
+            'home insurance',
+            BillType::Insurance,
+            [new RecurringAmount(self::month('2026-02'), 60000)],
+            self::month('2026-02'),
+            null,
+            'HUF',
+            new DateTimeImmutable('2026-12-14T10:00:00Z'),
+            Frequency::Yearly,
+        );
+
+        $stores->recurring->save($recurring);
+
+        self::assertEquals($recurring, $stores->recurring->get(self::RECURRING));
+        self::assertEquals([$recurring], $stores->recurring->all());
+        self::assertSame([], $stores->recurring->all(self::A));
     }
 
     /** @param Closure(): Stores $adapter */
@@ -574,6 +649,7 @@ final class StoresTest extends TestCase
             new PostgresRecurringBills($database),
             new PostgresStatements($database),
             new PostgresTransaction($database),
+            new PostgresPersonalIdentifiers($database),
         );
     }
 }

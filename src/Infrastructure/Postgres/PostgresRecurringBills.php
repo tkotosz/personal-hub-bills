@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Postgres;
 
 use App\Domain\BillType;
+use App\Domain\Frequency;
 use App\Domain\Month;
 use App\Domain\RecurringAmount;
 use App\Domain\RecurringBill;
@@ -15,7 +16,7 @@ use Safe\Exceptions\JsonException;
 use function Safe\json_decode;
 use function Safe\json_encode;
 
-/** The recurring bills and the months they made, in PostgreSQL (`migrations/001-bills.sql`). */
+/** The recurring bills and the months they made, in PostgreSQL (`migrations/001-bills.sql`, `003-own-costs.sql`). */
 final readonly class PostgresRecurringBills implements RecurringBills
 {
     public function __construct(private Database $database)
@@ -36,7 +37,8 @@ final readonly class PostgresRecurringBills implements RecurringBills
     {
         $this->database->execute(
             'INSERT INTO recurring_bills (id, property_id, label, type, amounts, first_month, last_month, currency, '
-            . 'created_at) VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET '
+            . 'created_at, frequency) VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?) '
+            . 'ON CONFLICT (id) DO UPDATE SET '
             . 'label = EXCLUDED.label, type = EXCLUDED.type, amounts = EXCLUDED.amounts, '
             . 'last_month = EXCLUDED.last_month',
             [
@@ -52,6 +54,7 @@ final readonly class PostgresRecurringBills implements RecurringBills
                 $recurring->lastMonth?->asString(),
                 $recurring->currency,
                 Database::written($recurring->createdAt),
+                $recurring->frequency->value,
             ],
         );
     }
@@ -94,7 +97,7 @@ final readonly class PostgresRecurringBills implements RecurringBills
 
     private static function select(): string
     {
-        return 'id, property_id, label, type, amounts::text AS amounts, first_month, last_month, currency, '
+        return 'id, property_id, label, type, amounts::text AS amounts, first_month, last_month, currency, frequency, '
             . Database::timeColumn('created_at');
     }
 
@@ -123,7 +126,7 @@ final readonly class PostgresRecurringBills implements RecurringBills
 
         return new RecurringBill(
             Database::id($row),
-            Database::id($row, 'property_id'),
+            Database::string($row, 'property_id'),
             $label,
             BillType::tryFrom(Database::string($row, 'type') ?? '') ?? throw new RuntimeException(
                 'A stored recurring bill has no type',
@@ -136,6 +139,9 @@ final readonly class PostgresRecurringBills implements RecurringBills
             Database::string($row, 'currency') ?? 'HUF',
             Database::time($row['created_at'] ?? null) ?? throw new RuntimeException(
                 'A stored recurring bill has no time',
+            ),
+            Frequency::tryFrom(Database::string($row, 'frequency') ?? '') ?? throw new RuntimeException(
+                'A stored recurring bill has no frequency',
             ),
         );
     }

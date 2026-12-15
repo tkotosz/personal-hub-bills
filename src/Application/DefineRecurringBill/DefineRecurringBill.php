@@ -12,7 +12,7 @@ use App\Domain\NotFound;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case: a fixed monthly charge defined for a property. */
+/** The use case: a fixed charge on schedule defined, of a property or the owner's own. */
 final readonly class DefineRecurringBill
 {
     /** @return Pipeline<NewRecurringBill, RecurringView, NotFound|InvalidInput|BrokenPipe> */

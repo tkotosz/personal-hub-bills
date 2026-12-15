@@ -9,6 +9,7 @@ use App\Domain\FoundNumber;
 use App\Domain\KnownIdentifier;
 use App\Domain\MatchedBy;
 use App\Domain\NumberKind;
+use App\Domain\PersonalIdentifier;
 use App\Domain\Property;
 use App\Domain\PropertyMatcher;
 use App\Domain\PropertyName;
@@ -83,6 +84,44 @@ final class PropertyMatcherTest extends TestCase
 
         self::assertSame('a', $match->propertyId);
         self::assertSame(MatchedBy::Identifier, $match->by);
+    }
+
+    public function testABillWithNoPlaceOfUseIsTheOwnersByALearnedNumber(): void
+    {
+        $match = new PropertyMatcher()->match(
+            [self::number(NumberKind::Customer, 'C-1')],
+            null,
+            [self::property('a', '2/5')],
+            [],
+            [new PersonalIdentifier('C-1', NumberKind::Customer)],
+        );
+
+        self::assertTrue($match->personal);
+        self::assertTrue($match->found());
+        self::assertNull($match->propertyId);
+        self::assertSame(MatchedBy::PersonalIdentifier, $match->by);
+    }
+
+    public function testABillWithAnUnknownPlaceOfUseNumberIsNeverTheOwnersByItsAccount(): void
+    {
+        $match = new PropertyMatcher()->match(
+            [self::number(NumberKind::Meter, 'M-9'), self::number(NumberKind::Customer, 'C-1')],
+            null,
+            [self::property('a', '2/5')],
+            [],
+            [new PersonalIdentifier('C-1', NumberKind::Customer)],
+        );
+
+        self::assertFalse($match->found());
+        self::assertSame('No known place-of-use identifier and no place-of-use address on it', $match->reason);
+    }
+
+    public function testABillWithNoPlaceOfUseAndNoLearnedNumberIsNoMatch(): void
+    {
+        $match = new PropertyMatcher()->match([self::number(NumberKind::Customer, 'C-2')], ' ', [], [], []);
+
+        self::assertFalse($match->found());
+        self::assertStringStartsWith('No place of use on it', (string) $match->reason);
     }
 
     private static function number(NumberKind $kind, string $value): FoundNumber

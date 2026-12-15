@@ -137,6 +137,14 @@ final readonly class Database
     }
 
     /** @param array<string, mixed> $row */
+    public static function bool(array $row, string $column): bool
+    {
+        $value = $row[$column] ?? null;
+
+        return $value === true || $value === 't' || $value === 'true' || $value === 1 || $value === '1';
+    }
+
+    /** @param array<string, mixed> $row */
     public static function int(array $row, string $column): ?int
     {
         $value = $row[$column] ?? null;
