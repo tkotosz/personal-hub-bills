@@ -6,6 +6,10 @@ x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: "3" }
 
+# The runs where something broke, kept to replay (README "Failed runs"): every container of the
+# service writes them to the same volume, which lasts across deploys.
+x-traces: &traces bills-traces:/app/var/traces
+
 x-environment: &environment
   APP_ENV: prod
   SERVICE_NAME: bills
@@ -35,6 +39,7 @@ services:
     healthcheck: { disable: true }
     # Scratch space in memory (personal-hub contract: temporary files).
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   bills:
@@ -58,9 +63,12 @@ services:
       personal-hub.events.publishes: bills.bill.*, bills.statement.*, bills.notification.requested, bills.searchDocument.*, bills.searchReindex.completed
       personal-hub.events.consumes: files.file.created, files.file.moved, search.reindex.requested
       personal-hub.description: "The owner's utility bills per property, read from their PDFs, and the monthly statements to tenants"
+      # Its volumes besides bills-cache (personal-hub contract: temporary files).
+      personal-hub.writable-volumes: bills-traces
     depends_on:
       bills-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   # Sends outbox events to the broker, consumes the events it listens to, runs scheduled jobs.
@@ -76,6 +84,7 @@ services:
     depends_on:
       bills-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   # One-off: tests and static analysis against the mounted source (make test / make lint).
@@ -91,6 +100,9 @@ services:
     volumes:
       - .:/app
     logging: *logging
+
+volumes:
+  bills-traces:
 
 networks:
   default:
