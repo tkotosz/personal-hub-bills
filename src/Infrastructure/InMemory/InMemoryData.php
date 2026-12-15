@@ -6,6 +6,7 @@ namespace App\Infrastructure\InMemory;
 
 use App\Domain\Bill;
 use App\Domain\KnownIdentifier;
+use App\Domain\PersonalIdentifier;
 use App\Domain\Property;
 use App\Domain\RecurringBill;
 use App\Domain\Statement;
@@ -21,6 +22,9 @@ final class InMemoryData
 
     /** @var list<KnownIdentifier> */
     public array $identifiers = [];
+
+    /** @var array<string, PersonalIdentifier> the numbers learned from the owner's own bills, by value */
+    public array $personalIdentifiers = [];
 
     /** @var array<string, Bill> */
     public array $bills = [];

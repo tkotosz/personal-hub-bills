@@ -8,6 +8,7 @@ use App\Domain\Bill;
 use App\Domain\BillFields;
 use App\Domain\Parsing\BillText;
 use App\Domain\Parsing\Parsers;
+use App\Domain\PersonalIdentifiers;
 use App\Domain\Properties;
 use App\Domain\PropertyMatch;
 use App\Domain\PropertyMatcher;
@@ -25,15 +26,17 @@ final readonly class ReadBill
         private Parsers $parsers,
         private PropertyMatcher $matcher,
         private Properties $properties,
+        private PersonalIdentifiers $personal,
         private ClockInterface $clock,
     ) {
     }
 
     /**
      * The bill as its text identifies it: its numbers and place-of-use address, its provider and
-     * type, and the property found by them (none: it stays unassigned, with the reason).
+     * type, and the property found by them, or the owner's own (neither: it stays unassigned, with
+     * the reason).
      *
-     * @throws RuntimeException the properties' store is down
+     * @throws RuntimeException the store is down
      */
     public function identify(Bill $bill, BillText $text): IdentifiedBill
     {
@@ -52,6 +55,7 @@ final readonly class ReadBill
             $found->placeAddress,
             $this->properties->all(),
             $this->properties->identifiers(),
+            $this->personal->all(),
         );
         $identified = $bill->identified($found->numbers, $found->placeAddress)
             ->read(
@@ -64,7 +68,7 @@ final readonly class ReadBill
         return new IdentifiedBill($identified, $match);
     }
 
-    /** The bill's fields read (its property known), and its state settled from them. */
+    /** The bill's fields read (its place known), and its state settled from them. */
     public function read(Bill $bill, BillText $text): Bill
     {
         $now = $this->clock->now();

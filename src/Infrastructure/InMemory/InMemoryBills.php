@@ -126,6 +126,7 @@ final readonly class InMemoryBills implements Bills
             && ($q->provider === null || mb_strtolower($bill->fields->provider ?? '') === mb_strtolower($q->provider))
             && ($q->periodFrom === null || ($period !== null && $period->to->compare($q->periodFrom) >= 0))
             && ($q->periodTo === null || ($period !== null && $period->from->compare($q->periodTo) <= 0))
-            && ($q->inStatement === null || ($q->inStatement ? $held : !$held && $bill->handledOutside === null));
+            && ($q->inStatement === null || ($q->inStatement ? $held : !$held && $bill->handledOutside === null))
+            && ($q->personal === null || $bill->personal === $q->personal);
     }
 }

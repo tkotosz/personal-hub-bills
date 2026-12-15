@@ -7,7 +7,7 @@ namespace App\Domain;
 /**
  * Which bills to list: each filter given narrows it. `periodFrom` / `periodTo`: bills whose
  * usage period overlaps those days; `inStatement`: in an active (not void) statement, or waiting to
- * be passed on (in none, and not handled outside the hub).
+ * be passed on (in none, and not handled outside the hub); `personal`: the owner's own, or not.
  */
 final readonly class BillQuery
 {
@@ -19,6 +19,7 @@ final readonly class BillQuery
         public ?Day $periodFrom = null,
         public ?Day $periodTo = null,
         public ?bool $inStatement = null,
+        public ?bool $personal = null,
     ) {
     }
 }

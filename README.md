@@ -1,11 +1,13 @@
 # bills
 
 A [personal-hub](https://github.com/tkotosz/personal-hub) service built with the
-[Turnout](https://turnout.readthedocs.io/) framework: the owner's utility bills, per property.
-Each bill's PDF is kept in the platform's files service (so in Drive), read once into a record
-(provider, usage period, amounts) and filed under the property it belongs to; fixed monthly
-charges (common cost, rent, mortgage) are bills too, made every month. On top of the bills,
-monthly **statements** record what was charged on to a tenant, and whether it was sent and paid.
+[Turnout](https://turnout.readthedocs.io/) framework: the owner's bills, per property or their
+own. Each bill's PDF is kept in the platform's files service (so in Drive), read once into a record
+(provider, usage period, amounts) and filed under the property it belongs to, or kept as the
+owner's own (**personal**: phone, internet, premiums, subscriptions); fixed charges (common cost,
+rent, a mortgage installment, a premium) are bills too, made on schedule. On top of the bills,
+monthly **statements** record what was charged on to a tenant, and whether it was sent and paid;
+**costs** add the bills up per month, type, property or provider.
 Headless: used through Claude (`mcp-tools/admin.graphql`); screens come later in the admin app.
 
 - **Properties** with their address, and the place-of-use identifiers learned from their bills.
@@ -14,7 +16,9 @@ Headless: used through Claude (`mcp-tools/admin.graphql`); screens come later in
   (`pdftotext`), the parser that knows the bill found (`src/Domain/Parsing/`), its property
   matched only by what identifies the place of use (a place-of-use identifier known for one
   property, else the place-of-use address compared loosely; never the billing address or an
-  account number), its file moved to `bills/<property id>/` (or `bills/unknown/`). Every file
+  account number), its file moved to `bills/<property id>/` (or `bills/unknown/`); a bill with no
+  place of use at all is the owner's own when a customer, contract or payer number on it was
+  learned from their own bills (`bills/personal/`). Every file
   gets a record: `PARSED`, `UNREADABLE` (with the reason) or `UNASSIGNED`; the owner is notified of
   the last two. A document whose content is known already is a duplicate and is removed.
 - **Bills** can be assigned to a property (it learns their identifiers), corrected by hand (a
@@ -23,8 +27,17 @@ Headless: used through Claude (`mcp-tools/admin.graphql`); screens come later in
   the wrong property (`forgetIdentifier`).
   Bills passed on before the hub kept statements are marked handled outside it
   (`markBillsHandledOutside`): no statement takes them, and they no longer wait to be passed on.
-- **Recurring bills** make each month's bill from the first of the month; missed months are
-  caught up, a month is made once, a new amount applies from a month on.
+- **Personal bills:** a bill kept as the owner's own (assigned with `personal: true`, or entered by
+  hand without a property) teaches their side its customer, contract and payer numbers
+  (`personalIdentifiers`, `forgetPersonalIdentifier`); it is never in a statement.
+- **Recurring bills**, of a property or the owner's own, monthly, quarterly or yearly (the first
+  month sets the months they fall in), make their bill from the first of the month, covering 1, 3
+  or 12 months; missed months are caught up, a month is made once, a new amount applies from a
+  month on.
+- **Costs:** `costs` adds up the PARSED bills whose usage period starts in a span of months, per
+  month, type, property (the owner's own as one group) or provider, per currency (never
+  converted), and counts the bills still waiting for their place; `recurringCosts` lists the fixed
+  charges running in a month and what they come to per month.
 - **Statements:** a bill is in at most one, a property has one a month (both enforced by the
   database); the service adds up what is charged (each bill's amount to pay, or its total);
   marking one sent checks the total the owner approved and shares a ZIP of its documents

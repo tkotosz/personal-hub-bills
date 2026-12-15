@@ -7,7 +7,7 @@ query BillsProperties($archivedToo: Boolean = false)
     id name archived
     address { text postcode city street number floorDoor }
     identifiers { value kind ambiguous }
-    recurringBills { id label type firstMonth lastMonth currency amounts { fromMonth amount } }
+    recurringBills { id label type frequency firstMonth lastMonth currency amounts { fromMonth amount } }
   }
 }
 
@@ -35,11 +35,11 @@ mutation BillsForgetIdentifier($propertyId: ID!, $value: String!)
   }
 }
 
-query BillsList($propertyId: ID, $state: BillState, $type: BillType, $provider: String, $periodFrom: String, $periodTo: String, $inStatement: Boolean, $first: Int = 50, $after: String)
-@mcpTool(name: "bills_list", description: "The owner's bills, the latest usage period first: by property, state (UNASSIGNED: no property found; UNREADABLE: fields not read; PARSED), type, provider, usage period overlapping periodFrom..periodTo (YYYY-MM-DD), and inStatement (true: in an active statement; false: waiting to be passed on, i.e. in none and not handled outside the hub). Amounts are whole forints. Before preparing a statement, check that nothing is UNASSIGNED or UNREADABLE. Page with `after` = the previous page's endCursor.") {
-  bills(filter: { propertyId: $propertyId, state: $state, type: $type, provider: $provider, periodFrom: $periodFrom, periodTo: $periodTo, inStatement: $inStatement }, first: $first, after: $after) {
+query BillsList($propertyId: ID, $personal: Boolean, $state: BillState, $type: BillType, $provider: String, $periodFrom: String, $periodTo: String, $inStatement: Boolean, $first: Int = 50, $after: String)
+@mcpTool(name: "bills_list", description: "The owner's bills, the latest usage period first: by property, personal (true: the owner's own bills, with no property: phone, internet, premiums, subscriptions), state (UNASSIGNED: no place found; UNREADABLE: fields not read; PARSED), type, provider, usage period overlapping periodFrom..periodTo (YYYY-MM-DD), and inStatement (true: in an active statement; false: waiting to be passed on, i.e. in none and not handled outside the hub). Amounts are whole units of the bill's currency. Before preparing a statement, check that nothing is UNASSIGNED or UNREADABLE. Page with `after` = the previous page's endCursor.") {
+  bills(filter: { propertyId: $propertyId, personal: $personal, state: $state, type: $type, provider: $provider, periodFrom: $periodFrom, periodTo: $periodTo, inStatement: $inStatement }, first: $first, after: $after) {
     nodes {
-      id state reason origin propertyId propertyName provider type label number kind
+      id state reason origin propertyId propertyName personal provider type label number kind
       issuedOn periodFrom periodTo dueOn total amountToPay balance currency
       document { fileId name }
       statement { id month status }
@@ -53,7 +53,7 @@ query BillsList($propertyId: ID, $state: BillState, $type: BillType, $provider: 
 query BillsGet($id: ID!)
 @mcpTool(name: "bills_get", description: "One bill with everything read from it: the numbers found with their kinds, the place-of-use address, the parser, the fields corrected by hand, its document (opens in the admin app at {ADMIN_URL}/ids/<fileId>), and the statement it is in.") {
   bill(id: $id) {
-    id state reason origin propertyId propertyName provider type label number kind
+    id state reason origin propertyId propertyName personal provider type label number kind
     issuedOn periodFrom periodTo dueOn total amountToPay balance currency
     numbers { kind value } placeAddress parser corrected recurringBillId recurringMonth
     document { fileId path name mediaType }
@@ -73,10 +73,10 @@ mutation BillsImport
   }
 }
 
-mutation BillsAssign($billId: ID!, $propertyId: ID!)
-@mcpTool(name: "bills_assign", description: "Gives an UNASSIGNED bill its property (or moves a bill to another one): the property learns the bill's place-of-use identifiers, so later bills of that place follow by themselves; the document moves to the property's folder; the bill is read.") {
-  assignBill(input: { billId: $billId, propertyId: $propertyId }) {
-    bill { id state reason propertyName provider type periodFrom periodTo total amountToPay }
+mutation BillsAssign($billId: ID!, $propertyId: ID, $personal: Boolean = false)
+@mcpTool(name: "bills_assign", description: "Gives an UNASSIGNED bill its place (or moves a bill): a property (propertyId), whose place-of-use identifiers it learns so later bills of that place follow by themselves; or the owner's own (personal: true; a phone, internet or insurance bill with no place of use), whose customer, contract and payer numbers are learned so later such bills from that account are kept personal by themselves. Exactly one of the two. The document moves to its place's folder; the bill is read. A bill in a statement cannot be made personal.") {
+  assignBill(input: { billId: $billId, propertyId: $propertyId, personal: $personal }) {
+    bill { id state reason propertyName personal provider type periodFrom periodTo total amountToPay }
     userErrors { path code message }
   }
 }
@@ -97,10 +97,10 @@ mutation BillsReparse($id: ID)
   }
 }
 
-mutation BillsAddManual($propertyId: ID!, $type: BillType!, $periodFrom: String!, $periodTo: String!, $amount: Int!, $label: String, $documentFileId: String)
-@mcpTool(name: "bills_add_manual", description: "Adds a bill that has no PDF (a share of a shared cost written on a note): property, type, usage period (YYYY-MM-DD), amount in whole forints, an optional label (\"heating share, 1st floor\"). An optional photo as its document: upload it (files_upload_url), files_move it to bills/photos/<name>, and give its file id; never into bills/import/, where it would be imported as a bill.") {
-  addManualBill(input: { propertyId: $propertyId, type: $type, periodFrom: $periodFrom, periodTo: $periodTo, amount: $amount, label: $label, documentFileId: $documentFileId }) {
-    bill { id state propertyName type label periodFrom periodTo total amountToPay document { name } }
+mutation BillsAddManual($propertyId: ID, $personal: Boolean = false, $type: BillType!, $periodFrom: String!, $periodTo: String!, $amount: Int!, $currency: String = "HUF", $label: String, $documentFileId: String)
+@mcpTool(name: "bills_add_manual", description: "Adds a bill that has no PDF (a share of a shared cost written on a note, a premium paid by transfer): a property (propertyId) or the owner's own (personal: true), exactly one; type (PHONE, INTERNET, INSURANCE, SUBSCRIPTION, the utilities, OTHER), usage period (YYYY-MM-DD; a yearly premium covers its year), amount in whole units of its currency (HUF by default), an optional label (\"heating share, 1st floor\", \"car insurance\"). An optional photo as its document: upload it (files_upload_url), files_move it to bills/photos/<name>, and give its file id; never into bills/import/, where it would be imported as a bill.") {
+  addManualBill(input: { propertyId: $propertyId, personal: $personal, type: $type, periodFrom: $periodFrom, periodTo: $periodTo, amount: $amount, currency: $currency, label: $label, documentFileId: $documentFileId }) {
+    bill { id state propertyName personal type label periodFrom periodTo total amountToPay currency document { name } }
     userErrors { path code message }
   }
 }
@@ -129,10 +129,10 @@ mutation BillsUnmarkHandledOutside($id: ID!)
   }
 }
 
-mutation BillsRecurringDefine($propertyId: ID!, $label: String!, $type: BillType!, $amount: Int!, $firstMonth: String!, $lastMonth: String)
-@mcpTool(name: "bills_recurring_define", description: "Defines a fixed monthly charge of a property (common cost COMMON_COST, rent RENT, mortgage installment MORTGAGE): from firstMonth (YYYY-MM) to lastMonth (or for good) it makes each month's bill on the 1st (usage period the calendar month). Months up to now are made at once.") {
-  defineRecurringBill(input: { propertyId: $propertyId, label: $label, type: $type, amount: $amount, firstMonth: $firstMonth, lastMonth: $lastMonth }) {
-    recurringBill { id label type firstMonth lastMonth amounts { fromMonth amount } }
+mutation BillsRecurringDefine($propertyId: ID, $personal: Boolean = false, $label: String!, $type: BillType!, $amount: Int!, $firstMonth: String!, $lastMonth: String, $frequency: RecurringFrequency = MONTHLY, $currency: String = "HUF")
+@mcpTool(name: "bills_recurring_define", description: "Defines a fixed charge made into bills on schedule: of a property (propertyId: common cost COMMON_COST, rent RENT, mortgage installment MORTGAGE) or the owner's own (personal: true: a premium INSURANCE, a subscription SUBSCRIPTION, a fixed phone plan PHONE), exactly one. frequency MONTHLY, QUARTERLY or YEARLY: from firstMonth (YYYY-MM, which also sets the months it falls in, e.g. a yearly premium's anniversary month) to lastMonth (or for good) it makes a bill in each of its months on the 1st, covering 1, 3 or 12 months. Months up to now are made at once. Use it only for fixed amounts; bills that come as documents are imported.") {
+  defineRecurringBill(input: { propertyId: $propertyId, personal: $personal, label: $label, type: $type, amount: $amount, firstMonth: $firstMonth, lastMonth: $lastMonth, frequency: $frequency, currency: $currency }) {
+    recurringBill { id label type personal frequency firstMonth lastMonth currency amounts { fromMonth amount } }
     bills { id periodFrom total }
     userErrors { path code message }
   }
@@ -151,6 +151,41 @@ mutation BillsRecurringEnd($recurringBillId: ID!, $lastMonth: String!)
   endRecurringBill(input: { recurringBillId: $recurringBillId, lastMonth: $lastMonth }) {
     recurringBill { id label firstMonth lastMonth }
     removedBillIds
+    userErrors { path code message }
+  }
+}
+
+query BillsCosts($from: String!, $to: String!, $groupBy: CostGrouping = MONTH)
+@mcpTool(name: "bills_costs", description: "What the owner's bills add up to over the months from..to (YYYY-MM, both included), grouped by MONTH, TYPE, PROPERTY (the owner's own bills as one group, key `personal`) or PROVIDER. A bill counts in the month its usage period starts (a yearly premium in its first month), with its total, in its own currency: totals are per currency, never converted. Only PARSED bills count: notCounted says how many others start in those months (to fix with bills_correct), unassigned how many bills anywhere still wait for their place (bills_list with state UNASSIGNED; place them with bills_assign). Bills of rented-out properties are counted even when they were charged on to a tenant.") {
+  costs(from: $from, to: $to, groupBy: $groupBy) {
+    from to groupBy
+    groups { key label totals { currency amount } }
+    totals { currency amount }
+    notCounted unassigned
+  }
+}
+
+query BillsRecurring($month: String)
+@mcpTool(name: "bills_recurring", description: "The fixed charges (recurring bills) running in a month (YYYY-MM; the current one by default), of the properties and the owner's own: each with its amount then and that amount per month (a yearly one's twelfth), and what they all come to per month, per currency.") {
+  recurringCosts(month: $month) {
+    month
+    costs {
+      propertyName amount perMonth
+      recurringBill { id label type personal frequency firstMonth lastMonth currency }
+    }
+    perMonth { currency amount }
+  }
+}
+
+query BillsPersonalIdentifiers
+@mcpTool(name: "bills_personal_identifiers", description: "The customer, contract and payer numbers learned from the owner's own bills (from bills_assign with personal: true): an imported bill with no place of use carrying one of them is kept personal by itself.") {
+  personalIdentifiers { value kind }
+}
+
+mutation BillsForgetPersonalIdentifier($value: String!)
+@mcpTool(name: "bills_forget_personal_identifier", description: "Forgets a number learned from a bill kept personal by mistake, so later bills carrying it are no longer kept personal by themselves. Bills stay where they are (move one with bills_assign).") {
+  forgetPersonalIdentifier(value: $value) {
+    identifiers { value kind }
     userErrors { path code message }
   }
 }

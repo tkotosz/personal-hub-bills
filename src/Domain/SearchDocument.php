@@ -25,7 +25,7 @@ final readonly class SearchDocument
     ) {
     }
 
-    /** A bill: provider (or label), type and usage period as its title; its property, amount and numbers as its words; dated when it was issued. */
+    /** A bill: provider (or label), type and usage period as its title; its property (or `Personal`), amount and numbers as its words; dated when it was issued. */
     public static function ofBill(Bill $bill, ?Property $property): self
     {
         $fields = $bill->fields;
@@ -36,7 +36,7 @@ final readonly class SearchDocument
         ], static fn (?string $part): bool => $part !== null && $part !== ''));
         $amount = $fields->amountToPay ?? $fields->total;
         $text = implode("\n", array_filter([
-            $property?->name->asString(),
+            $property?->name->asString() ?? ($bill->personal ? 'Personal' : null),
             $bill->label,
             $amount === null ? null : "$amount $fields->currency",
             $fields->number,
@@ -56,6 +56,7 @@ final readonly class SearchDocument
                 strtolower($bill->state->value),
                 $fields->type === null ? null : strtolower($fields->type->value),
                 strtolower($bill->origin->value),
+                $bill->personal ? 'personal' : null,
             ], is_string(...))),
         );
     }

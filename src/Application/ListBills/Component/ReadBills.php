@@ -41,6 +41,7 @@ final readonly class ReadBills
             $from instanceof Day ? $from : null,
             $to instanceof Day ? $to : null,
             $query->inStatement,
+            $query->personal,
         ), $query->first, $query->offset);
 
         return new BillList($this->views->bills($page->bills), $page->hasNextPage, $page->totalCount);

@@ -1,8 +1,11 @@
 Feature: Recurring bills
-  A fixed monthly charge of a property (common cost, rent, a mortgage installment) makes that
-  month's bill on the first of every month: usage period the calendar month, no document, PARSED.
+  A fixed charge of a property (common cost, rent, a mortgage installment) or of the owner's own (a
+  premium, a subscription) makes its bill on the first of its months: no document, PARSED.
 
   Rules:
+  - Monthly, quarterly or yearly: its first month sets the months it falls in, and each bill covers
+    1, 3 or 12 months from its month.
+  - With no property it is the owner's own: its bills are kept personal.
   - Months from its first up to the current one are made; a month missed is caught up.
   - A month is made once, even when its bill was deleted.
   - A new amount applies from a month on: bills made already keep theirs.
@@ -54,3 +57,20 @@ Feature: Recurring bills
     When the owner ends "rent" with 2026-10
     Then "Flat A" has recurring bills for 2026-10, 2026-12
     And 1 bill was removed
+
+  Scenario: A yearly charge of the owner's own makes one bill a year, covering the year
+    When the owner defines the personal yearly recurring INSURANCE "home insurance" of 60000 from 2026-02
+    Then the recurring "home insurance" has bills for 2026-02
+    And its bill of 2026-02 is used from 2026-02-01 to 2027-01-31
+    And the bills of "home insurance" are kept personal
+
+  Scenario: A yearly charge's next bill is made in its month
+    Given the owner defined the personal yearly recurring INSURANCE "home insurance" of 60000 from 2026-02
+    And today is 2027-02-01 00:30
+    When the recurring bills are made
+    Then the recurring "home insurance" has bills for 2026-02, 2027-02
+
+  Scenario: A quarterly charge of a property makes a bill every three months, covering them
+    When the owner defines the quarterly recurring COMMON_COST "common cost" of "Flat A" of 30000 from 2026-06
+    Then the recurring "common cost" has bills for 2026-06, 2026-09, 2026-12
+    And its bill of 2026-09 is used from 2026-09-01 to 2026-11-30

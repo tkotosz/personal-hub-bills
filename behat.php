@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Tests\Application\BillsContext;
 use App\Tests\Application\CommonContext;
+use App\Tests\Application\OwnCostsContext;
 use App\Tests\Application\PropertiesContext;
 use App\Tests\Application\RecurringBillsContext;
 use App\Tests\Application\SearchContext;
@@ -28,6 +29,7 @@ return new Config()->withProfile(
             PropertiesContext::class,
             BillsContext::class,
             RecurringBillsContext::class,
+            OwnCostsContext::class,
             StatementsContext::class,
             SearchContext::class,
         ),

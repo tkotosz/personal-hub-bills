@@ -39,13 +39,19 @@ type PropertyIdentifier {
   ambiguous: Boolean!
 }
 
-"What a bill is for."
-enum BillType { ELECTRICITY GAS WATER HEATING COMMON_COST RENT MORTGAGE OTHER }
+"What a bill is for. INSURANCE covers every premium (home, car, life); its label tells them apart."
+enum BillType { ELECTRICITY GAS WATER HEATING COMMON_COST RENT MORTGAGE PHONE INTERNET INSURANCE SUBSCRIPTION OTHER }
+
+"How often a recurring bill makes a bill: each one covers 1, 3 or 12 months from its month."
+enum RecurringFrequency { MONTHLY QUARTERLY YEARLY }
+
+"How costs are added up: per month (the month a bill's usage period starts), bill type, property (the owner's own as one group, key `personal`) or provider."
+enum CostGrouping { MONTH TYPE PROPERTY PROVIDER }
 
 "A regular bill, one of several partial bills, or a settlement squaring up a longer period."
 enum BillKind { REGULAR PARTIAL SETTLEMENT }
 
-"UNASSIGNED: no property found for it. UNREADABLE: its property is known, its fields are not read. PARSED: complete."
+"UNASSIGNED: no place found for it (no property, not the owner's own). UNREADABLE: its place is known, its fields are not read. PARSED: complete."
 enum BillState { UNASSIGNED UNREADABLE PARSED }
 
 "How a bill came in: a document imported from the drop folder, entered by hand, or made by a recurring bill."
@@ -71,6 +77,8 @@ type Bill @key(fields: "id") {
   reason: String
   propertyId: ID
   propertyName: String
+  "The owner's own (no property): never in a statement."
+  personal: Boolean!
   provider: String
   type: BillType
   "The bill's own number."
@@ -140,10 +148,17 @@ type BillConnection {
   totalCount: Int!
 }
 
-"A fixed monthly charge of a property (common cost, rent, a mortgage installment): each month makes its bill."
+"""
+A fixed charge made into a bill on schedule: of a property (common cost, rent, a mortgage
+installment) or the owner's own (no property: a premium, a subscription). Monthly, quarterly or
+yearly from its first month.
+"""
 type RecurringBill {
   id: ID!
-  propertyId: ID!
+  "Null for the owner's own."
+  propertyId: ID
+  personal: Boolean!
+  frequency: RecurringFrequency!
   label: String!
   type: BillType!
   "The amounts over time, each from a month on."
@@ -231,7 +246,7 @@ type UserError @shareable {
 """
 Which bills: each filter given narrows the list. periodFrom/periodTo (YYYY-MM-DD): the usage
 period overlaps them. inStatement: in an active statement (true), or waiting to be passed on
-(false: in none, and not handled outside the hub).
+(false: in none, and not handled outside the hub). personal: the owner's own (true), or not.
 """
 input BillFilter {
   propertyId: ID
@@ -241,6 +256,7 @@ input BillFilter {
   periodFrom: String
   periodTo: String
   inStatement: Boolean
+  personal: Boolean
 }
 
 input StatementFilter {
@@ -258,6 +274,63 @@ type Query {
   "Statements, the latest month first."
   statements(filter: StatementFilter, first: Int, after: String): StatementConnection!
   statement(id: ID!): Statement
+  "What the PARSED bills whose usage period starts in the months from..to (YYYY-MM, both included) add up to, grouped; never converted between currencies."
+  costs(from: String!, to: String!, groupBy: CostGrouping = MONTH): Costs!
+  "The recurring bills running in a month (YYYY-MM; the current one by default) and what they come to per month."
+  recurringCosts(month: String): RecurringCosts!
+  "The customer, contract and payer numbers learned from the owner's own bills: later bills with no place of use carrying one are kept personal."
+  personalIdentifiers: [PersonalIdentifier!]!
+}
+
+type CostAmount {
+  currency: String!
+  amount: Int!
+}
+
+type CostGroup {
+  "2026-11, PHONE, a property's id or `personal`, a provider (lowercase)."
+  key: String!
+  label: String!
+  totals: [CostAmount!]!
+}
+
+type Costs {
+  from: String!
+  to: String!
+  groupBy: CostGrouping!
+  groups: [CostGroup!]!
+  totals: [CostAmount!]!
+  "Bills starting in those months that are not PARSED (unreadable): not counted, to be corrected."
+  notCounted: Int!
+  "Bills waiting for their place (UNASSIGNED), whatever their months: not counted until placed."
+  unassigned: Int!
+}
+
+type RecurringCost {
+  recurringBill: RecurringBill!
+  "Its property's name; null for the owner's own."
+  propertyName: String
+  "Its amount in that month."
+  amount: Int!
+  "That amount spread per month (a yearly one's twelfth, rounded)."
+  perMonth: Int!
+}
+
+type RecurringCosts {
+  month: String!
+  costs: [RecurringCost!]!
+  "What they come to per month, per currency."
+  perMonth: [CostAmount!]!
+}
+
+type PersonalIdentifier {
+  value: String!
+  kind: BillNumberKind!
+}
+
+type PersonalIdentifiersPayload {
+  identifiers: [PersonalIdentifier!]!
+  userErrors: [UserError!]!
 }
 
 input PropertyAddressInput {
@@ -284,9 +357,11 @@ input ForgetIdentifierInput {
   value: String!
 }
 
+"A property (propertyId), or the owner's own (personal: true): exactly one."
 input AssignBillInput {
   billId: ID!
-  propertyId: ID!
+  propertyId: ID
+  personal: Boolean = false
 }
 
 "The fields to correct; each one given replaces the bill's and is marked corrected."
@@ -305,8 +380,10 @@ input CorrectBillInput {
   currency: String
 }
 
+"A property (propertyId), or the owner's own (personal: true): exactly one."
 input AddManualBillInput {
-  propertyId: ID!
+  propertyId: ID
+  personal: Boolean = false
   type: BillType!
   periodFrom: String!
   periodTo: String!
@@ -317,14 +394,17 @@ input AddManualBillInput {
   currency: String = "HUF"
 }
 
+"A property (propertyId), or the owner's own (personal: true): exactly one. firstMonth also sets the months it falls in."
 input DefineRecurringBillInput {
-  propertyId: ID!
+  propertyId: ID
+  personal: Boolean = false
   label: String!
   type: BillType!
   amount: Int!
   firstMonth: String!
   lastMonth: String
   currency: String = "HUF"
+  frequency: RecurringFrequency = MONTHLY
 }
 
 input ChangeRecurringAmountInput {
@@ -434,9 +514,11 @@ type Mutation {
   archiveProperty(id: ID!): PropertyPayload!
   "Makes a property forget a place-of-use identifier it learned by mistake (one that became ambiguous)."
   forgetIdentifier(input: ForgetIdentifierInput!): PropertyPayload!
+  "Forgets a number learned from a bill kept personal by mistake (spaces and case ignored)."
+  forgetPersonalIdentifier(value: String!): PersonalIdentifiersPayload!
   "Imports the files waiting in the drop folder (bills/import/ in files) now."
   importBills: ImportBillsPayload!
-  "Gives a bill its property: the property learns its place-of-use identifiers, the document moves, the bill is read."
+  "Gives a bill its property (the property learns its place-of-use identifiers) or keeps it as the owner's own (their side learns its customer, contract and payer numbers); the document moves, the bill is read."
   assignBill(input: AssignBillInput!): BillPayload!
   correctBill(id: ID!, input: CorrectBillInput!): BillPayload!
   "Reads one bill again with the current parsers, or (no id) every UNREADABLE and UNASSIGNED one."

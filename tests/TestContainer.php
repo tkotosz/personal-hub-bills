@@ -8,6 +8,7 @@ use App\Domain\BillFiles;
 use App\Domain\Bills;
 use App\Domain\Events;
 use App\Domain\PdfText;
+use App\Domain\PersonalIdentifiers;
 use App\Domain\Properties;
 use App\Domain\RecurringBills;
 use App\Domain\Shares;
@@ -17,6 +18,7 @@ use App\Infrastructure\InMemory\InMemoryBills;
 use App\Infrastructure\InMemory\InMemoryData;
 use App\Infrastructure\InMemory\InMemoryEvents;
 use App\Infrastructure\InMemory\InMemoryFiles;
+use App\Infrastructure\InMemory\InMemoryPersonalIdentifiers;
 use App\Infrastructure\InMemory\InMemoryProperties;
 use App\Infrastructure\InMemory\InMemoryRecurringBills;
 use App\Infrastructure\InMemory\InMemoryShares;
@@ -65,6 +67,7 @@ final class TestContainer
         return Kernel::boot(dirname(__DIR__), [
             InMemoryData::class => $data,
             Properties::class => new InMemoryProperties($data),
+            PersonalIdentifiers::class => new InMemoryPersonalIdentifiers($data),
             Bills::class => new InMemoryBills($data),
             RecurringBills::class => new InMemoryRecurringBills($data),
             Statements::class => new InMemoryStatements($data),

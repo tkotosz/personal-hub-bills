@@ -8,7 +8,8 @@ use DateTimeImmutable;
 
 /**
  * One document from a provider, or one bill entered by hand or made by a recurring bill: its
- * property (none while unassigned), what it says, the numbers and the place-of-use address found
+ * property, or kept as the owner's own (`personal`: a phone bill, a premium; no property), or
+ * neither while unassigned; what it says, the numbers and the place-of-use address found
  * on it, its document, and its state. Fields corrected by hand are listed in `corrected`: a later
  * reading keeps them.
  */
@@ -37,6 +38,7 @@ final readonly class Bill
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
         public ?HandledOutside $handledOutside = null,
+        public bool $personal = false,
     ) {
     }
 
@@ -72,6 +74,7 @@ final readonly class Bill
             $this->createdAt,
             $at,
             $handled,
+            $this->personal,
         );
     }
 
@@ -114,12 +117,67 @@ final readonly class Bill
             $this->createdAt,
             $this->updatedAt,
             $this->handledOutside,
+            $this->personal,
         );
     }
 
     public function assignedTo(string $propertyId, DateTimeImmutable $at): self
     {
-        return $this->with(propertyId: $propertyId, updatedAt: $at);
+        return $this->placed($propertyId, false, $at);
+    }
+
+    /** Kept as the owner's own: no property, no statement ever takes it. */
+    public function keptPersonal(DateTimeImmutable $at): self
+    {
+        return $this->placed(null, true, $at);
+    }
+
+    /** Whether it has its place: a property, or kept as the owner's own. */
+    public function isPlaced(): bool
+    {
+        return $this->propertyId !== null || $this->personal;
+    }
+
+    /** The folder of its document in files: its property's, the owner's own, or `bills/unknown`. */
+    public function folder(): string
+    {
+        return match (true) {
+            $this->propertyId !== null => "bills/$this->propertyId",
+            $this->personal => BillFiles::PERSONAL,
+            default => BillFiles::UNKNOWN,
+        };
+    }
+
+    /** @return list<FoundNumber> the numbers that identify the owner's own bills: customer, contract, payer */
+    public function ownerNumbers(): array
+    {
+        return array_values(
+            array_filter($this->numbers, static fn (FoundNumber $n): bool => !$n->kind->identifiesPlace()),
+        );
+    }
+
+    private function placed(?string $propertyId, bool $personal, DateTimeImmutable $at): self
+    {
+        return new self(
+            $this->id,
+            $this->origin,
+            $this->state,
+            $propertyId,
+            $this->fields,
+            $this->numbers,
+            $this->placeAddress,
+            $this->document,
+            $this->reason,
+            $this->parser,
+            $this->label,
+            $this->recurringId,
+            $this->recurringMonth,
+            $this->corrected,
+            $this->createdAt,
+            $at,
+            $this->handledOutside,
+            $personal,
+        );
     }
 
     public function withDocument(Document $document, DateTimeImmutable $at): self
@@ -129,8 +187,8 @@ final readonly class Bill
 
     /**
      * What a parser read (or could not read: null fields and the reason), the fields corrected by
-     * hand kept. With a property, it is `PARSED` when the fields are complete, else `UNREADABLE`;
-     * without one, `UNASSIGNED`.
+     * hand kept. Placed (a property, or the owner's own), it is `PARSED` when the fields are
+     * complete, else `UNREADABLE`; not placed, `UNASSIGNED`.
      */
     public function read(BillFields $read, ?string $reason, ?string $parser, DateTimeImmutable $at): self
     {
@@ -153,10 +211,10 @@ final readonly class Bill
             ->settled($this->state === BillState::Parsed ? null : $this->reason);
     }
 
-    /** Its state from its property and fields; the reason kept when it is not parsed. */
+    /** Its state from its place and fields; the reason kept when it is not parsed. */
     private function settled(?string $reason): self
     {
-        if ($this->propertyId === null) {
+        if (!$this->isPlaced()) {
             return $this->with(state: BillState::Unassigned, reason: $reason ?? 'No property found for it');
         }
         if ($this->fields->isComplete()) {
@@ -200,6 +258,7 @@ final readonly class Bill
             $this->createdAt,
             $updatedAt ?? $this->updatedAt,
             $this->handledOutside,
+            $this->personal,
         );
     }
 }

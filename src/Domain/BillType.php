@@ -14,6 +14,10 @@ enum BillType: string
     case CommonCost = 'COMMON_COST';
     case Rent = 'RENT';
     case Mortgage = 'MORTGAGE';
+    case Phone = 'PHONE';
+    case Internet = 'INTERNET';
+    case Insurance = 'INSURANCE';
+    case Subscription = 'SUBSCRIPTION';
     case Other = 'OTHER';
 
     /** Its word in a title: `electricity`, `common cost`. */

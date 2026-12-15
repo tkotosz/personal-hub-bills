@@ -36,8 +36,10 @@ use RuntimeException;
  *    email and from its website, the bytes differ);
  * 2. its text read, the parser that knows it found, its numbers and place-of-use address;
  * 3. its property matched by them (a match by address teaches the property its identifiers);
- * 4. no property: recorded `UNASSIGNED`, moved to `bills/unknown/`; a property: its fields read
- *    (`PARSED`, or `UNREADABLE` with the reason), moved to `bills/<property id>/`.
+ * 4. no place: recorded `UNASSIGNED`, moved to `bills/unknown/`; a property or the owner's own (a
+ *    bill with no place of use whose customer, contract or payer number is known from their own
+ *    bills): its fields read (`PARSED`, or `UNREADABLE` with the reason), moved to
+ *    `bills/<property id>/` or `bills/personal/`.
  *
  * Every file gets a record, so nothing is left in a folder unseen. The bill is recorded before
  * its file moves (by its file id, which a move keeps), so a run that stops between the two
@@ -141,6 +143,8 @@ final readonly class ImportWaiting
         $propertyId = $identified->match->propertyId;
         if ($propertyId !== null) {
             $bill = $this->reader->read($bill->assignedTo($propertyId, $now), $text);
+        } elseif ($identified->match->personal) {
+            $bill = $this->reader->read($bill->keptPersonal($now), $text);
         }
         $this->transaction->run(function () use ($bill, $identified, $now): void {
             $this->bills->save($bill);
@@ -153,13 +157,10 @@ final readonly class ImportWaiting
         return $bill;
     }
 
-    /** The bill's file moved from the drop folder to its property's folder, or to `bills/unknown/`. */
+    /** The bill's file moved from the drop folder to its place's folder, or to `bills/unknown/`. */
     private function file(Bill $bill, StoredFile $file): Bill
     {
-        $moved = $this->files->moveTo(
-            $file,
-            $bill->propertyId === null ? BillFiles::UNKNOWN : "bills/$bill->propertyId",
-        );
+        $moved = $this->files->moveTo($file, $bill->folder());
         if ($bill->document === null || $bill->document->path === $moved->path) {
             return $bill;
         }

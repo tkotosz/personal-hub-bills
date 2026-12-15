@@ -54,7 +54,7 @@ final readonly class PostgresBills implements Bills
             'INSERT INTO bills (' . BillRows::COLUMNS . ') VALUES ('
             . 'CAST(? AS uuid), ?, ?, CAST(? AS uuid), ?, ?, ?, CAST(? AS date), CAST(? AS date), CAST(? AS date), '
             . 'CAST(? AS date), ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS uuid), ?, '
-            . "CAST(? AS jsonb), ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET $updates",
+            . "CAST(? AS jsonb), ?, ?, ?, ?, CAST(? AS boolean)) ON CONFLICT (id) DO UPDATE SET $updates",
             BillRows::values($bill),
         );
     }
@@ -100,6 +100,9 @@ final readonly class PostgresBills implements Bills
         if ($query->periodTo !== null) {
             $where[] = 'period_from <= CAST(? AS date)';
             $values[] = $query->periodTo->asString();
+        }
+        if ($query->personal !== null) {
+            $where[] = $query->personal ? 'personal' : 'NOT personal';
         }
         if ($query->inStatement !== null) {
             $where[] = ($query->inStatement ? '' : 'handled_outside_at IS NULL AND NOT ')

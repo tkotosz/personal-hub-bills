@@ -20,10 +20,10 @@ use Psr\Clock\ClockInterface;
 use RuntimeException;
 
 /**
- * A recurring bill's bills made, up to the current month (in the owner's time zone): each month
- * not made yet gets its bill (usage period the calendar month, no document, `PARSED`), with that
- * month's amount. A month missed (the service was down) is caught up; a month is made once, even
- * when its bill was deleted.
+ * A recurring bill's bills made, up to the current month (in the owner's time zone): each of its
+ * months not made yet gets its bill (usage period the months its frequency covers, no document,
+ * `PARSED`; the owner's own when it has no property), with that month's amount. A month missed
+ * (the service was down) is caught up; a month is made once, even when its bill was deleted.
  */
 final readonly class MakeMonths
 {
@@ -64,7 +64,7 @@ final readonly class MakeMonths
                 $recurring->propertyId,
                 new BillFields(
                     type: $recurring->type,
-                    period: $month->period(),
+                    period: $recurring->periodOf($month),
                     total: $amount,
                     amountToPay: $amount,
                     currency: $recurring->currency,
@@ -80,6 +80,8 @@ final readonly class MakeMonths
                 [],
                 $now,
                 $now,
+                null,
+                $recurring->isPersonal(),
             );
             $this->transaction->run(function () use ($bill, $recurring, $month): void {
                 $this->recurring->made($recurring->id, $month);

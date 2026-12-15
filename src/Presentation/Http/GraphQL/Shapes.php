@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
+use App\Application\ShowRecurringCosts\Data\RecurringCostsView;
 use App\Application\Views\BillView;
 use App\Application\Views\IdentifierView;
 use App\Application\Views\PropertyView;
 use App\Application\Views\StatementView;
+use App\Domain\CostAmount;
+use App\Domain\CostGroup;
+use App\Domain\Costs;
 use App\Domain\FoundNumber;
 use App\Domain\InvalidInput;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
+use App\Domain\PersonalIdentifier;
 use App\Domain\RecurringAmount;
 use App\Domain\RecurringBill;
+use App\Domain\RecurringCost;
 use App\Domain\StatementBill;
 use App\Domain\StatementLine;
 use DateTimeImmutable;
@@ -64,6 +70,7 @@ final readonly class Shapes
             'reason' => $bill->reason,
             'propertyId' => $bill->propertyId,
             'propertyName' => $view->propertyName,
+            'personal' => $bill->personal,
             'provider' => $fields->provider,
             'type' => $fields->type?->value,
             'number' => $fields->number,
@@ -113,6 +120,8 @@ final readonly class Shapes
         return [
             'id' => $recurring->id,
             'propertyId' => $recurring->propertyId,
+            'personal' => $recurring->isPersonal(),
+            'frequency' => $recurring->frequency->value,
             'label' => $recurring->label,
             'type' => $recurring->type->value,
             'amounts' => array_map(static fn (RecurringAmount $a): array => [
@@ -124,6 +133,53 @@ final readonly class Shapes
             'currency' => $recurring->currency,
             'createdAt' => self::time($recurring->createdAt),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function costs(Costs $costs): array
+    {
+        return [
+            'from' => $costs->from->asString(),
+            'to' => $costs->to->asString(),
+            'groupBy' => $costs->groupBy->value,
+            'groups' => array_map(static fn (CostGroup $g): array => [
+                'key' => $g->key,
+                'label' => $g->label,
+                'totals' => array_map(self::amount(...), $g->totals),
+            ], $costs->groups),
+            'totals' => array_map(self::amount(...), $costs->totals),
+            'notCounted' => $costs->notCounted,
+            'unassigned' => $costs->unassigned,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function recurringCosts(RecurringCostsView $view): array
+    {
+        $names = $view->propertyNames;
+
+        return [
+            'month' => $view->costs->month->asString(),
+            'costs' => array_map(static fn (RecurringCost $c): array => [
+                'recurringBill' => self::recurring($c->recurring),
+                'propertyName' => $names[$c->recurring->propertyId ?? ''] ?? null,
+                'amount' => $c->amount,
+                'perMonth' => $c->perMonth,
+            ], $view->costs->costs),
+            'perMonth' => array_map(self::amount(...), $view->costs->perMonth),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function personalIdentifier(PersonalIdentifier $identifier): array
+    {
+        return ['value' => $identifier->value, 'kind' => $identifier->kind->value];
+    }
+
+    /** @return array<string, mixed> */
+    private static function amount(CostAmount $amount): array
+    {
+        return ['currency' => $amount->currency, 'amount' => $amount->amount];
     }
 
     /** @return array<string, mixed> */

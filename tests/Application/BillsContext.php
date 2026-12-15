@@ -180,6 +180,14 @@ final readonly class BillsContext implements Context
         );
     }
 
+    #[Given('the owner kept :bill as personal')]
+    #[When('the owner keeps :bill as personal')]
+    public function keepsPersonal(string $bill): void
+    {
+        $this->last->billName = $bill;
+        $this->last->value = $this->pipelines->run(AssignBill::class, new Assignment($this->last->bill($bill), null));
+    }
+
     #[Given('the owner corrected :bill with:')]
     #[When('the owner corrects :bill with:')]
     public function corrects(string $bill, TableNode $table): void
@@ -252,6 +260,31 @@ final readonly class BillsContext implements Context
         }
     }
 
+    #[Given('/^the owner added a personal (\w+) bill for (\S+) - (\S+) of (\d+)(?: ([A-Z]{3}))? labeled "([^"]+)"$/')]
+    #[When('/^the owner adds a personal (\w+) bill for (\S+) - (\S+) of (\d+)(?: ([A-Z]{3}))? labeled "([^"]+)"$/')]
+    public function addsAPersonalBill(
+        string $type,
+        string $from,
+        string $to,
+        string $amount,
+        string $currency,
+        string $label,
+    ): void {
+        $this->last->billName = $label;
+        $this->last->value = $this->pipelines->run(AddManualBill::class, new ManualBill(
+            null,
+            $type,
+            $from,
+            $to,
+            (int) $amount,
+            $label,
+            null,
+            $currency === '' ? 'HUF' : $currency,
+        ));
+        Assert::isInstanceOf($this->last->value, BillView::class);
+        $this->last->bills[$label] = $this->last->value->bill->id;
+    }
+
     #[When('the owner deletes :bill')]
     public function deletes(string $bill): void
     {
@@ -295,6 +328,16 @@ final readonly class BillsContext implements Context
         Assert::same($view->propertyName, $property);
     }
 
+    #[Then('/^"([^"]+)" is a (\w+) (\w+) bill kept personal$/')]
+    public function isAPersonalBill(string $bill, string $state, string $type): void
+    {
+        $view = $this->view($bill);
+        Assert::same($view->bill->state->value, $state, "$bill is {$view->bill->state->value}: {$view->bill->reason}");
+        Assert::same($view->bill->fields->type?->value, $type);
+        Assert::true($view->bill->personal, "$bill is not kept personal");
+        Assert::null($view->bill->propertyId);
+    }
+
     #[Then('/^"([^"]+)" is (UNASSIGNED|UNREADABLE|PARSED)$/')]
     public function is(string $bill, string $state): void
     {
@@ -335,6 +378,12 @@ final readonly class BillsContext implements Context
     public function itsDocumentIsInTheFolderOf(string $property): void
     {
         $this->documentIsIn('bills/' . $this->last->property($property) . '/');
+    }
+
+    #[Then('its document is in the folder of personal bills')]
+    public function itsDocumentIsWithThePersonal(): void
+    {
+        $this->documentIsIn(BillFiles::PERSONAL . '/');
     }
 
     #[Then('its document is in the folder of unknown bills')]

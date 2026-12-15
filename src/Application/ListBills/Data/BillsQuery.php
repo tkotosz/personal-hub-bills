@@ -17,6 +17,7 @@ final readonly class BillsQuery
         public ?string $periodFrom = null,
         public ?string $periodTo = null,
         public ?bool $inStatement = null,
+        public ?bool $personal = null,
     ) {
     }
 }

@@ -10,6 +10,7 @@ use App\Application\Shared\MakeMonths;
 use App\Application\Shared\RecurringView;
 use App\Application\Views\Views;
 use App\Domain\BillType;
+use App\Domain\Frequency;
 use App\Domain\Ids;
 use App\Domain\InvalidInput;
 use App\Domain\Month;
@@ -20,7 +21,7 @@ use App\Domain\RecurringBill;
 use App\Domain\RecurringBills;
 use Psr\Clock\ClockInterface;
 
-/** The recurring bill checked and kept; the bills of its months up to now made at once. */
+/** The recurring bill checked and kept (no property: the owner's own); the bills of its months up to now made at once. */
 final readonly class DefineIt
 {
     public function __construct(
@@ -35,9 +36,12 @@ final readonly class DefineIt
 
     public function __invoke(NewRecurringBill $new): RecurringView|NotFound|InvalidInput
     {
-        $property = $this->properties->get($new->propertyId);
-        if ($property === null) {
-            return NotFound::property($new->propertyId);
+        $property = null;
+        if ($new->propertyId !== null) {
+            $property = $this->properties->get($new->propertyId);
+            if ($property === null) {
+                return NotFound::property($new->propertyId);
+            }
         }
         $label = Input::label($new->label, ['input', 'label']);
         $type = Input::type($new->type, ['input', 'type']);
@@ -45,12 +49,16 @@ final readonly class DefineIt
         $first = Input::month($new->firstMonth, ['input', 'firstMonth']);
         $last = $new->lastMonth === null ? null : Input::month($new->lastMonth, ['input', 'lastMonth']);
         $currency = Input::currency($new->currency, ['input', 'currency']);
-        foreach ([$label, $type, $amount, $first, $last, $currency] as $value) {
+        $frequency = Input::frequency($new->frequency, ['input', 'frequency']);
+        foreach ([$label, $type, $amount, $first, $last, $currency, $frequency] as $value) {
             if ($value instanceof InvalidInput) {
                 return $value;
             }
         }
-        if (!is_string($label) || !$type instanceof BillType || !is_int($amount) || !$first instanceof Month) {
+        if (
+            !is_string($label) || !$type instanceof BillType || !is_int($amount) || !$first instanceof Month
+            || !$frequency instanceof Frequency
+        ) {
             return new InvalidInput('INVALID_INPUT', ['input'], 'The recurring bill is not complete.');
         }
         if ($last instanceof Month && $last->isBefore($first)) {
@@ -58,7 +66,7 @@ final readonly class DefineIt
         }
         $recurring = new RecurringBill(
             $this->ids->next(),
-            $property->id,
+            $property?->id,
             $label,
             $type,
             [new RecurringAmount($first, $amount)],
@@ -66,6 +74,7 @@ final readonly class DefineIt
             $last instanceof Month ? $last : null,
             is_string($currency) ? $currency : 'HUF',
             $this->clock->now(),
+            $frequency,
         );
         $this->recurring->save($recurring);
 
