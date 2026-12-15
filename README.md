@@ -64,6 +64,31 @@ make down
 
 In personal-hub, `make contract-verify` checks it with the other services.
 
+## Failed runs
+
+A run where a step threw (a request, a command, a use case run from a resolver, the event handler
+or the worker) is kept as a file in `var/traces/`, on the volume `bills-traces`
+(`compose.yaml`; it lasts across deploys, in `/opt/services/bills` on the server too). Only the
+failed runs, without values (requests and data may be personal): what ran, on which rail, how
+long, and what threw where. At most 200 a pipeline, the oldest removed first. The tests keep none.
+
+The log line of a step that threw names its run (`runId` beside `traceId`); so does its span in
+the monitoring (`turnout.run_id`): every run and each of its stages is a span
+(`tkotosz/turnout-opentelemetry`), nested in the request's or the event's span. The run's file is
+`var/traces/<pipeline>/<runId>.json`, its pipeline's document in `var/traces/_pipelines/`.
+
+To replay one, copy the pipeline's folder and `_pipelines/` from the server (personal-hub's
+`bin/run-fetch <service> <run id>` copies them into its `var/runs/<service>/`), then, here, on
+the host:
+
+```sh
+vendor/bin/turnout view --traces ../personal-hub/var/runs/bills   # on boards, in the browser
+vendor/bin/turnout run <run id> --traces ../personal-hub/var/runs/bills   # as text
+```
+
+Locally (`make up`) the runs stay in the local volume: `docker compose --env-file .env.docker exec
+bills vendor/bin/turnout runs --failed`.
+
 ## A new provider
 
 A provider whose bills no parser knows yet: its bills are imported as `UNASSIGNED` ("No parser
@@ -78,5 +103,5 @@ As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseC
 `src/Infrastructure/` (PostgreSQL, files and shares over HTTP, pdftotext, in memory), and the ways
 in: `src/Presentation/Http/`, `src/Presentation/Cli/` (`db:migrate`, `worker:run`) and
 `src/Presentation/Events/`. The five kinds of tests: `features/` (Behat, the business rules),
-`tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`.
-Tests use made-up bills only.
+`tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`;
+the layers and the conventions in `tests/Architecture/`. Tests use made-up bills only.

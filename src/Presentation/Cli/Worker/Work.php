@@ -7,7 +7,9 @@ namespace App\Presentation\Cli\Worker;
 use AMQPChannel;
 use App\Presentation\Events\HandleEvent;
 use App\Presentation\Events\Subscriptions;
+use DateTimeImmutable;
 use Generator;
+use OpenTelemetry\Context\Context;
 use PDO;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -63,7 +65,7 @@ final readonly class Work
             }
             [$sent, $handled] = $result ?? [0, 0];
             if (!$input->once) {
-                $lastRun = $this->jobs->due($lastRun);
+                $lastRun = $this->jobsDue($lastRun);
             }
             if ($input->once || (yield from Ask::for(new Round($round, $sent, $handled))) instanceof Stop) {
                 return Outcome::text()->with(Tone::Note, "Stopped after $round rounds");
@@ -74,8 +76,43 @@ final readonly class Work
         }
     }
 
-    /** @return array{int, int}|null how many events it sent, and handled; null when the round failed */
+    /**
+     * A round on the root context: its spans (the outbox's queries, an event's consumer span) start
+     * traces of their own, and its log lines name no trace. The worker's run has a span too (the
+     * container's Observer), open as long as the worker runs: a round inside it would make the
+     * worker's whole life one trace.
+     *
+     * @return array{int, int}|null how many events it sent, and handled; null when the round failed
+     */
     private function round(OutboxRelay $relay, AmqpConsumer $consumer): ?array
+    {
+        $scope = Context::getRoot()->activate();
+        try {
+            return $this->sendAndHandle($relay, $consumer);
+        } finally {
+            $scope->detach();
+        }
+    }
+
+    /**
+     * The scheduled jobs that are due, on the root context too, as a round: each job's run starts a
+     * trace of its own.
+     *
+     * @param ?DateTimeImmutable $lastRun when the jobs last ran
+     * @return DateTimeImmutable when they last ran, after this call
+     */
+    private function jobsDue(?DateTimeImmutable $lastRun): DateTimeImmutable
+    {
+        $scope = Context::getRoot()->activate();
+        try {
+            return $this->jobs->due($lastRun);
+        } finally {
+            $scope->detach();
+        }
+    }
+
+    /** @return array{int, int}|null how many events it sent, and handled; null when the round failed */
+    private function sendAndHandle(OutboxRelay $relay, AmqpConsumer $consumer): ?array
     {
         $sent = 0;
         $handled = 0;
