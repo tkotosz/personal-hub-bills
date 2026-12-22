@@ -99,7 +99,16 @@ final readonly class StatementsContext implements Context
     {
         $this->last->value = $this->pipelines->run(
             MarkStatementSent::class,
-            new Sending($this->last->statement(), (int) $total, $message === '' ? null : $message),
+            new Sending($this->last->statement(), (int) $total, $message === '' ? null : $message, true),
+        );
+    }
+
+    #[When('/^the owner marks the statement sent with the total (\d+), without sharing it$/')]
+    public function marksSentWithoutSharing(string $total): void
+    {
+        $this->last->value = $this->pipelines->run(
+            MarkStatementSent::class,
+            new Sending($this->last->statement(), (int) $total, null, false),
         );
     }
 
@@ -187,6 +196,16 @@ final readonly class StatementsContext implements Context
         $sent = $this->last->value;
         Assert::isInstanceOf($sent, Sent::class);
         Assert::contains($sent->shareProblem ?? '', $reason);
+    }
+
+    #[Then('the statement was not shared')]
+    public function wasNotShared(): void
+    {
+        Assert::null($this->view()->statement->share);
+        Assert::isEmpty($this->shares->shared);
+        $sent = $this->last->value;
+        Assert::isInstanceOf($sent, Sent::class);
+        Assert::null($sent->shareProblem);
     }
 
     #[Then('/^the statement\'s ZIP holds (.+)$/')]

@@ -41,8 +41,8 @@ Headless: used through Claude (`mcp-tools/admin.graphql`); screens come later in
 - **Statements:** a bill is in at most one, a property has one a month (both enforced by the
   database); the service adds up what is charged (each bill's amount to pay, or its total);
   marking one sent checks the total the owner approved and shares a ZIP of its documents
-  (`bills/statements/<property id>/<month>.zip`, a share link for 30 days); a sent one is paid or
-  voided.
+  (`bills/statements/<property id>/<month>.zip`, a share link for 30 days), unless asked not to
+  (`share: false`; `shareStatement` makes the link then); a sent one is paid or voided.
 - **Search documents** for every bill and statement (`bills.searchDocument.*`), resent on
   `search.reindex.requested`.
 - The platform's contract as the starter it was made from has it

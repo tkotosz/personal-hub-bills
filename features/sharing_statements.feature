@@ -3,7 +3,8 @@ Feature: Sharing a statement's documents
   (bills/statements/<property>/<month>.zip) and a share link to it for 30 days.
 
   Rules:
-  - Marking a statement sent shares its documents; sharing can be asked again at any time.
+  - Marking a statement sent shares its documents, unless the owner marks it sent without sharing;
+    sharing can be asked (again) at any time.
   - The shares service being down leaves the statement sent without a link, saying why.
   - Bills without a document (manual, recurring) have nothing to put in the ZIP.
 
@@ -23,6 +24,13 @@ Feature: Sharing a statement's documents
     When the owner marks the statement sent with the total 15175
     Then the statement has a share link for 30 days
     And the statement's ZIP holds "power.pdf", "water.pdf"
+
+  Scenario: Sent without sharing, the link is made when asked for
+    When the owner marks the statement sent with the total 15175, without sharing it
+    Then the statement is SENT with the total 15175
+    And the statement was not shared
+    When the owner shares the statement again
+    Then the statement has a share link for 30 days
 
   Scenario: Shares being down does not stop the sending
     Given the shares service is down

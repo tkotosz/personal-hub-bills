@@ -205,7 +205,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             . 'shareProblem userErrors { code } } }',
         ), [MarkStatementSent::class => $send]);
 
-        self::assertEquals(new Sending('s1', 3000, 'November'), $send->received());
+        self::assertEquals(new Sending('s1', 3000, 'November', true), $send->received());
         self::assertSame(['data' => ['markStatementSent' => [
             'statement' => [
                 'status' => 'SENT',
@@ -217,6 +217,23 @@ final class AdminGraphQLEndpointTest extends TestCase
             ],
             'shareProblem' => 'The documents could not be shared: shares is down',
             'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    public function testAStatementMarkedSentWithoutSharingItsDocuments(): void
+    {
+        $send = StandIn::giving(new NotAllowed('NOT_DRAFT', 'The statement is SENT already'));
+
+        $answer = self::send(self::query(
+            'mutation { markStatementSent(id: "s1", input: {approvedTotal: 3000, share: false}) '
+            . '{ statement { id } shareProblem userErrors { code } } }',
+        ), [MarkStatementSent::class => $send]);
+
+        self::assertEquals(new Sending('s1', 3000, null, false), $send->received());
+        self::assertSame(['data' => ['markStatementSent' => [
+            'statement' => null,
+            'shareProblem' => null,
+            'userErrors' => [['code' => 'NOT_DRAFT']],
         ]]], Responses::json($answer));
     }
 
