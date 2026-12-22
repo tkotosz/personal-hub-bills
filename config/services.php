@@ -65,7 +65,7 @@ use Turnout\Trace\Traces;
 
 // a setting the service cannot run without
 $required = static fn (Container $c, string $name): string => $c->get(Environment::class)->variable($name)
-    ?? throw new LogicException("$name is not set (personal-hub's bin/add-service writes it; make setup)");
+    ?? throw new LogicException("$name is not set (README, \"The image\")");
 
 return [
     // the service over HTTP, the middleware every request goes through first, its console commands
