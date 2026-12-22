@@ -616,6 +616,7 @@ final class AdminSubgraph
             self::id($args),
             Arguments::int($input, 'approvedTotal') ?? 0,
             Arguments::string($input, 'message'),
+            Arguments::bool($input, 'share') ?? true,
         ));
 
         return match (true) {

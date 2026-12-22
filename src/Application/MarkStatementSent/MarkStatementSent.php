@@ -12,7 +12,7 @@ use App\Domain\NotFound;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case: a statement marked sent with the total the owner approved, its documents shared. */
+/** The use case: a statement marked sent with the total the owner approved, its documents shared when asked. */
 final readonly class MarkStatementSent
 {
     /** @return Pipeline<Sending, Sent, NotFound|NotAllowed|BrokenPipe> */

@@ -456,6 +456,8 @@ input MarkStatementSentInput {
   approvedTotal: Int!
   "The message as it was sent (the draft's when left out)."
   message: String
+  "Also shares its documents (a ZIP and a public link); false only marks it sent, shareStatement makes the link."
+  share: Boolean = true
 }
 
 type PropertyPayload {

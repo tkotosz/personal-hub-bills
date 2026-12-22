@@ -22,8 +22,8 @@ use RuntimeException;
 /**
  * A draft marked sent, which fixes its contents, when the total the owner approved is the one the
  * service computes (else something changed in between: refused, with the computed total). Then
- * its documents are shared (a ZIP and a link); files or shares being down leaves it sent without
- * a link, with the reason: sharing it again makes the link.
+ * its documents are shared (a ZIP and a link), unless it is marked sent without sharing; files or
+ * shares being down leaves it sent without a link, with the reason: sharing it again makes the link.
  */
 final readonly class MarkSent
 {
@@ -64,6 +64,9 @@ final readonly class MarkSent
             $this->statements->save($sent);
             $this->announce->statement($sent, 'sent');
         });
+        if (!$sending->share) {
+            return new Sent($this->views->statement($sent), null);
+        }
         try {
             $shared = $this->share->share($sent);
             $problem = null;
