@@ -51,24 +51,42 @@ Headless: used through Claude (`mcp-tools/admin.graphql`); screens come later in
   (`bills_outbox_pending`, `bills_bills{state}`, `bills_statements{status}`), JSON logs, traces,
   migrations in `-migrate`.
 
-## Running it
-
-personal-hub runs beside it (`../personal-hub`, `make up` there):
+## Working on it
 
 ```sh
-make up        # .env.docker with its database and broker user (bin/add-service), build, start, compose the schemas
-make test      # Behat and PHPUnit in a container (the contract tests on the service's own database)
+make test      # Behat and PHPUnit, with a PostgreSQL of their own
 make lint      # PHPStan (level max, the layers) and PHPCS
-make down
 ```
 
-In personal-hub, `make contract-verify` checks it with the other services.
+They need only Docker. To run a checkout on a local personal-hub: `make dev service=bills` there; its
+`make contract-verify` checks the service with the others.
+
+## The image
+
+`tkotosz/personal-hub-bills:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`, `/mcp-tools/admin.graphql`, `/health`, `/metrics`.
+
+| Setting | What it is |
+|---|---|
+| `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
+| `MESSAGE_BROKER_URL` | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f` |
+| `SERVICE_TOKEN` | Its identity towards files and shares |
+| `FILES_URL`, `SHARES_URL` | The hub's files and shares; by default `http://files:8080` and `http://shares:8080/graphql/admin` |
+| `BILLS_TIME_ZONE` | Whose months the recurring bills follow |
+| `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
+
+| Command | When |
+|---|---|
+| (the image's own) | The HTTP server |
+| `vendor/bin/turnout db:migrate` | Once before each new version starts |
+| `vendor/bin/turnout worker:run` | Always running: sends the events, takes the ones it listens to, runs the scheduled jobs |
+
+It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `bills-traces` on the hub.
 
 ## Failed runs
 
 A run where a step threw (a request, a command, a use case run from a resolver, the event handler
 or the worker) is kept as a file in `var/traces/`, on the volume `bills-traces`
-(`compose.yaml`; it lasts across deploys, in `/opt/services/bills` on the server too). Only the
+(it lasts across versions). Only the
 failed runs, without values (requests and data may be personal): what ran, on which rail, how
 long, and what threw where. At most 200 a pipeline, the oldest removed first. The tests keep none.
 
@@ -77,17 +95,15 @@ the monitoring (`turnout.run_id`): every run and each of its stages is a span
 (`tkotosz/turnout-opentelemetry`), nested in the request's or the event's span. The run's file is
 `var/traces/<pipeline>/<runId>.json`, its pipeline's document in `var/traces/_pipelines/`.
 
-To replay one, copy the pipeline's folder and `_pipelines/` from the server (personal-hub's
-`bin/run-fetch <service> <run id>` copies them into its `var/runs/<service>/`), then, here, on
-the host:
+To replay one, copy the pipeline's folder and `_pipelines/` from where it runs (personal-hub's
+`bin/run-fetch bills <run id>` does, and prints the folder), then, here, on the host:
 
 ```sh
-vendor/bin/turnout view --traces ../personal-hub/var/runs/bills   # on boards, in the browser
-vendor/bin/turnout run <run id> --traces ../personal-hub/var/runs/bills   # as text
+vendor/bin/turnout view --traces <that folder>   # on boards, in the browser
+vendor/bin/turnout run <run id> --traces <that folder>   # as text
 ```
 
-Locally (`make up`) the runs stay in the local volume: `docker compose --env-file .env.docker exec
-bills vendor/bin/turnout runs --failed`.
+In a running container: `vendor/bin/turnout runs --failed`.
 
 ## A new provider
 
