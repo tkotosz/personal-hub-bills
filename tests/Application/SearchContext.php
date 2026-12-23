@@ -43,6 +43,12 @@ final readonly class SearchContext implements Context
         Assert::contains($this->document($bill)->text, $words);
     }
 
+    #[Then('the search document of :bill can be found by meaning')]
+    public function theSearchDocumentCanBeFoundByMeaning(string $bill): void
+    {
+        Assert::true($this->document($bill)->data()['described'] ?? null);
+    }
+
     #[Then('the search document of :bill links to its bill')]
     public function linksToItsBill(string $bill): void
     {
