@@ -16,6 +16,7 @@ Feature: Search documents
     Then the search document of "power.pdf" is titled "MVM Next electricity 2026-10-09 – 2026-11-08"
     And the search document of "power.pdf" names "Flat A"
     And the search document of "power.pdf" links to its bill
+    And the search document of "power.pdf" can be found by meaning
 
   Scenario: Search asks for every document again
     Given "Flat A" has these bills:

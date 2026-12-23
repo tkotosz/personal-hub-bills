@@ -9,7 +9,8 @@ use DateTimeZone;
 
 /**
  * A bill or a statement as personal-hub's search service keeps it (contract/search.md): its type,
- * a title, its words, a link into the admin app, the date that matters, keywords.
+ * a title, its words, a link into the admin app, the date that matters, keywords. Its words
+ * describe it, so search finds it by meaning too.
  */
 final readonly class SearchDocument
 {
@@ -91,6 +92,7 @@ final readonly class SearchDocument
             'link' => $this->link,
             'date' => $this->date,
             'keywords' => $this->keywords,
+            'described' => true,
         ], static fn (mixed $v): bool => $v !== null);
     }
 
